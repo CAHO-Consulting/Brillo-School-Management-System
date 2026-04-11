@@ -187,6 +187,13 @@
   "messages.no_messages": "No messages yet",
   "messages.placeholder": "Message…",
   "messages.toast_failed": "Failed to send message",
+  "messages.compose": "New Message",
+  "messages.compose_btn": "Compose",
+  "messages.contact_search": "Search parents or students…",
+  "messages.no_contacts": "No contacts found",
+  "messages.parent_of": "Parent of {name}",
+  "messages.existing": "Active",
+  "messages.start_thread": "Send the first message to start this conversation.",
 
   "attendance.title": "Attendance",
   "attendance.present": "Present",

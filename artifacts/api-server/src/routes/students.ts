@@ -249,6 +249,38 @@ router.patch("/parents/:parentId/notifications", async (req, res): Promise<void>
   });
 });
 
+router.get("/classroom/:classroomId/contacts", async (req, res): Promise<void> => {
+  const classroomId = parseInt(Array.isArray(req.params.classroomId) ? req.params.classroomId[0] : req.params.classroomId, 10);
+  if (isNaN(classroomId)) { res.status(400).json({ error: "Invalid classroomId" }); return; }
+
+  const students = await db.select().from(studentsTable).where(eq(studentsTable.classroomId, classroomId));
+
+  const contacts = await Promise.all(students.map(async (student) => {
+    const parentLinks = await db.select({
+      parent: parentsTable,
+      relationship: studentParentsTable.relationship,
+    }).from(studentParentsTable)
+      .innerJoin(parentsTable, eq(studentParentsTable.parentId, parentsTable.id))
+      .where(eq(studentParentsTable.studentId, student.id));
+
+    return {
+      studentId: student.id,
+      studentFirstName: student.firstName,
+      studentLastName: student.lastName,
+      parents: parentLinks.map(({ parent, relationship }) => ({
+        id: parent.id,
+        firstName: parent.firstName,
+        lastName: parent.lastName,
+        email: parent.email,
+        phone: parent.phone,
+        relationship,
+      })),
+    };
+  }));
+
+  res.json(contacts);
+});
+
 router.get("/parents/:parentId/students", async (req, res): Promise<void> => {
   const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
   if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }

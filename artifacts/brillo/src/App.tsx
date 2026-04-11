@@ -19,6 +19,7 @@ import ParentSettings from "@/pages/parent/Settings";
 import TeacherAttendance from "@/pages/teacher/Attendance";
 import InfantLogs from "@/pages/teacher/InfantLogs";
 import TeacherActivity from "@/pages/teacher/Activity";
+import TeacherMessages from "@/pages/teacher/TeacherMessages";
 import TeacherClock from "@/pages/teacher/Clock";
 
 import AdminDashboard from "@/pages/admin/Dashboard";
@@ -73,7 +74,7 @@ function AppRoutes() {
           <Route path="/attendance" component={TeacherAttendance} />
           <Route path="/infant-logs" component={InfantLogs} />
           <Route path="/activity" component={TeacherActivity} />
-          <Route path="/messages" component={ParentMessages} />
+          <Route path="/messages" component={TeacherMessages} />
           <Route path="/clock" component={TeacherClock} />
           <Route component={NotFound} />
         </Switch>
