@@ -5,6 +5,7 @@ import {
   Home, Activity, CreditCard, User, Users, ClipboardList,
   BarChart2, Settings, Baby, MessageCircle, FileText, DoorOpen
 } from "lucide-react";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 
 type NavItem = { key: string; path: string; icon: React.ReactNode };
 
@@ -57,15 +58,24 @@ export function BottomNav() {
   const { t } = useI18n();
   const [location] = useLocation();
   const items = navFor(role);
+  const unread = useUnreadMessages();
 
   return (
     <nav className="sticky bottom-0 bg-card border-t border-border px-2 pb-6 pt-2 flex items-center justify-around z-40">
       {items.map((item) => {
         const active = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+        const showBadge = item.path === "/messages" && unread > 0;
         return (
           <Link key={item.path} href={item.path}>
             <button className={`flex flex-col items-center gap-1 px-2 py-1 min-w-12 rounded-xl transition-colors ${active ? "text-primary" : "text-muted-foreground"}`}>
-              {item.icon}
+              <div className="relative">
+                {item.icon}
+                {showBadge && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 bg-primary text-primary-foreground text-[9px] font-bold rounded-full flex items-center justify-center px-0.5 leading-none">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] font-medium leading-none">{t(item.key)}</span>
             </button>
           </Link>

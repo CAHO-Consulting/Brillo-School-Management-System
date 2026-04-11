@@ -5,6 +5,7 @@ import {
   Home, Activity, CreditCard, User, Users, ClipboardList,
   BarChart2, Settings, Baby, MessageCircle, FileText, DoorOpen
 } from "lucide-react";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 
 type NavItem = { key: string; path: string; icon: React.ReactNode };
 
@@ -58,6 +59,7 @@ export function Sidebar() {
   const { t } = useI18n();
   const [location] = useLocation();
   const items = navFor(role);
+  const unread = useUnreadMessages();
 
   return (
     <aside className="w-60 shrink-0 bg-sidebar border-r border-sidebar-border flex flex-col h-screen sticky top-0">
@@ -74,6 +76,7 @@ export function Sidebar() {
       <nav className="flex-1 px-3 py-2 space-y-1">
         {items.map((item) => {
           const active = location === item.path || (item.path !== "/" && location.startsWith(item.path));
+          const showBadge = item.path === "/messages" && unread > 0;
           return (
             <Link key={item.path} href={item.path}>
               <button
@@ -83,8 +86,20 @@ export function Sidebar() {
                     : "text-sidebar-foreground hover:bg-sidebar-accent/50"
                 }`}
               >
-                {item.icon}
-                {t(item.key)}
+                <div className="relative shrink-0">
+                  {item.icon}
+                  {showBadge && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 bg-primary text-primary-foreground text-[9px] font-bold rounded-full flex items-center justify-center px-0.5 leading-none">
+                      {unread > 9 ? "9+" : unread}
+                    </span>
+                  )}
+                </div>
+                <span className="flex-1 text-left">{t(item.key)}</span>
+                {showBadge && (
+                  <span className="ml-auto bg-primary text-primary-foreground text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 leading-none">
+                    {unread > 9 ? "9+" : unread}
+                  </span>
+                )}
               </button>
             </Link>
           );
