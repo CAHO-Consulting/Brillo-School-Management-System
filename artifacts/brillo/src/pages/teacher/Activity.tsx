@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useRole } from "@/lib/role";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
+import { Mail, Phone, Calendar } from "lucide-react";
 
 function msToHours(ms: number): string {
   const h = Math.floor(ms / 3600000);
@@ -22,6 +23,16 @@ export default function TeacherActivity() {
   const staffId = STAFF_IDS[role] ?? 1;
 
   const today = new Date().toISOString().slice(0, 10);
+
+  const { data: staffList } = useQuery({
+    queryKey: ["/api/staff"],
+    queryFn: async () => {
+      const res = await fetch("/api/staff");
+      return res.json() as Promise<any[]>;
+    },
+    staleTime: 60000,
+  });
+  const staffProfile = staffList?.find((s: any) => s.id === staffId) ?? null;
 
   const { data: posts, isLoading } = useQuery({
     queryKey: ["/api/activity/classroom", classroomId],
@@ -61,6 +72,9 @@ export default function TeacherActivity() {
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl space-y-6">
 
+        {/* ── Teacher profile card ────────────────────────────────── */}
+        {staffProfile && <TeacherProfileCard staff={staffProfile} />}
+
         {/* ── Activity feed ───────────────────────────────────────── */}
         <div>
           <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-4">{t("activity.title")}</h2>
@@ -92,6 +106,96 @@ export default function TeacherActivity() {
             clockRecords={clockRecords ?? []}
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Teacher Profile Card ───────────────────────────────────────── */
+
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  teacher: "staff.role.teacher",
+  elevated_teacher: "staff.role.elevated_teacher",
+  administrator: "staff.role.admin",
+  super_admin: "staff.role.super_admin",
+};
+
+function fmtStartDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+}
+
+function TeacherProfileCard({ staff }: { staff: any }) {
+  const { t } = useI18n();
+  const roleKey = ROLE_LABEL_KEYS[staff.role] ?? "staff.role.teacher";
+  return (
+    <div className="bg-card border border-card-border rounded-2xl p-5 shadow-xs">
+      {/* Avatar + name */}
+      <div className="flex items-center gap-4 mb-4">
+        <div className="shrink-0">
+          <Avatar firstName={staff.firstName} lastName={staff.lastName} size="lg" colorIndex={staff.id} />
+        </div>
+        <div className="min-w-0">
+          <div
+            className="text-xl font-bold text-foreground leading-tight truncate"
+            style={{ fontFamily: "Fraunces, serif" }}
+          >
+            {staff.firstName} {staff.lastName}
+          </div>
+          <div className="flex items-center gap-2 mt-1 flex-wrap">
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+              {t(roleKey)}
+            </span>
+            {staff.classroomName && (
+              <span className="text-xs text-muted-foreground font-medium">
+                · {staff.classroomName}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Divider */}
+      <div className="border-t border-border mb-4" />
+
+      {/* Contact rows */}
+      <div className="space-y-2.5">
+        {staff.email && (
+          <a
+            href={`mailto:${staff.email}`}
+            className="flex items-center gap-3 group"
+          >
+            <div className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center shrink-0">
+              <Mail className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+            </div>
+            <span className="text-sm text-foreground group-hover:text-primary transition-colors truncate">
+              {staff.email}
+            </span>
+          </a>
+        )}
+        {staff.phone && (
+          <a
+            href={`tel:${staff.phone}`}
+            className="flex items-center gap-3 group"
+          >
+            <div className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center shrink-0">
+              <Phone className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+            </div>
+            <span className="text-sm text-foreground group-hover:text-primary transition-colors">
+              {staff.phone}
+            </span>
+          </a>
+        )}
+        {staff.startDate && (
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4 text-muted-foreground" />
+            </div>
+            <span className="text-sm text-muted-foreground">
+              {t("profile.since", { date: fmtStartDate(staff.startDate) })}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

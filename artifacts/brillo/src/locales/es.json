@@ -9,6 +9,7 @@
   "nav.my_room": "Mi Salón",
   "my_room.your_shift": "Tu Turno",
   "profile.your_hours": "Tus Horas",
+  "profile.since": "Desde {date}",
   "hours.this_week": "Esta Semana",
   "hours.of_goal": "de meta",
   "hours.daily_goal": "Meta: {h}h / día",
