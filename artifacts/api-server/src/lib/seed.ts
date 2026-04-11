@@ -428,6 +428,7 @@ export async function seedDatabase() {
   const [post1] = await db.insert(activityPostsTable).values({
     staffId: elenaVoss.id,
     content: "Luna had a wonderful morning today! She was very engaged with the sensory play station and showed great focus during tummy time.",
+    photoUrl: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=800&q=80",
     createdAt: post1CreatedAt,
   }).returning();
   await db.insert(activityPostStudentsTable).values({ activityPostId: post1.id, studentId: luna.id });
@@ -436,7 +437,8 @@ export async function seedDatabase() {
   post2CreatedAt.setHours(10, 15, 0, 0);
   const [post2] = await db.insert(activityPostsTable).values({
     staffId: elenaVoss.id,
-    content: "Luna tried solid foods for the first time today — sweet potato puree! She was so curious about the new texture. A big milestone!",
+    content: "Luna tried solid foods for the first time today — sweet potato puree! She was so curious about the new texture. A big milestone! 🌟",
+    photoUrl: "https://images.unsplash.com/photo-1555252333-9f8e92e65df9?w=800&q=80",
     createdAt: post2CreatedAt,
   }).returning();
   await db.insert(activityPostStudentsTable).values({ activityPostId: post2.id, studentId: luna.id });
@@ -446,6 +448,7 @@ export async function seedDatabase() {
   const [post3] = await db.insert(activityPostsTable).values({
     staffId: priyaSharma.id,
     content: "Sofia and Oliver had a great collaborative art session today. They worked together on a finger painting project with such beautiful cooperation!",
+    photoUrl: "https://images.unsplash.com/photo-1560421683-6856ea585c78?w=800&q=80",
     createdAt: post3CreatedAt,
   }).returning();
   await db.insert(activityPostStudentsTable).values([
@@ -468,6 +471,7 @@ export async function seedDatabase() {
   const [post5] = await db.insert(activityPostsTable).values({
     staffId: priyaSharma.id,
     content: "Mia had such a curious morning! She spent a long time exploring the color mixing activity and was delighted to discover orange from red and yellow.",
+    photoUrl: "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=800&q=80",
     createdAt: post5CreatedAt,
   }).returning();
   await db.insert(activityPostStudentsTable).values({ activityPostId: post5.id, studentId: mia.id });

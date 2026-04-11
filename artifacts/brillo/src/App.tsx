@@ -10,6 +10,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 
 import ParentFeed from "@/pages/parent/Feed";
+import ParentActivity from "@/pages/parent/Activity";
 import ParentMessages from "@/pages/parent/Messages";
 import ParentBilling from "@/pages/parent/Billing";
 import ParentDocuments from "@/pages/parent/Documents";
@@ -46,7 +47,7 @@ function AppRoutes() {
       return (
         <Switch>
           <Route path="/" component={ParentFeed} />
-          <Route path="/activity" component={ParentMessages} />
+          <Route path="/activity" component={ParentActivity} />
           <Route path="/billing" component={ParentBilling} />
           <Route path="/profile" component={ParentDocuments} />
           <Route component={NotFound} />

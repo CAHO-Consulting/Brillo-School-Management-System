@@ -99,6 +99,14 @@ After `TRUNCATE ... RESTART IDENTITY CASCADE`, IDs reset to:
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
+## i18n Rule
+
+**Every UI label must have both English and Spanish translations.**
+- All text visible to users must use `t("key")` from `useI18n()` — never hardcode strings
+- When adding new keys, always add them to **both** `src/locales/en.json` and `src/locales/es.json` in the same commit
+- Key naming: `section.label` (e.g. `activity_feed.empty`, `absence.reason_sick`)
+- Template vars use `{varName}` syntax: `t("key", { name: "Luna" })`
+
 ## Functional Rules
 
 - **Photo privacy**: Parent feed only returns posts tagged with their child
