@@ -14,6 +14,7 @@ import ParentActivity from "@/pages/parent/Activity";
 import ParentMessages from "@/pages/parent/Messages";
 import ParentBilling from "@/pages/parent/Billing";
 import ParentProfile from "@/pages/parent/Profile";
+import ParentSettings from "@/pages/parent/Settings";
 
 import TeacherAttendance from "@/pages/teacher/Attendance";
 import InfantLogs from "@/pages/teacher/InfantLogs";
@@ -50,6 +51,7 @@ function AppRoutes() {
           <Route path="/activity" component={ParentActivity} />
           <Route path="/billing" component={ParentBilling} />
           <Route path="/profile" component={ParentProfile} />
+          <Route path="/settings" component={ParentSettings} />
           <Route component={NotFound} />
         </Switch>
       );
