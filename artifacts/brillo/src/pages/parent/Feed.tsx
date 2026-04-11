@@ -1,25 +1,49 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fmtTimestampFull } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
 
-const PARENT_STUDENT_ID = 1; // Luna Martinez
+const PARENT_ID = 1;
+
+interface ChildSummary {
+  id: number;
+  firstName: string;
+  lastName: string;
+  classroomName: string;
+  ageMonths: number;
+}
 
 export default function ParentFeed() {
-  const { data: posts, isLoading } = useQuery({
-    queryKey: ["/api/activity", PARENT_STUDENT_ID],
+  const { data: children, isLoading: childrenLoading } = useQuery<ChildSummary[]>({
+    queryKey: ["/api/parents", PARENT_ID, "students"],
     queryFn: async () => {
-      const res = await fetch(`/api/activity?studentId=${PARENT_STUDENT_ID}`);
-      return res.json() as Promise<any[]>;
+      const res = await fetch(`/api/parents/${PARENT_ID}/students`);
+      return res.json();
     },
   });
 
-  const { data: infantLogs } = useQuery({
-    queryKey: ["/api/infant-logs", PARENT_STUDENT_ID],
+  const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
+
+  const activeChildId = selectedChildId ?? children?.[0]?.id ?? null;
+  const activeChild = children?.find(c => c.id === activeChildId);
+
+  const { data: posts, isLoading: postsLoading } = useQuery({
+    queryKey: ["/api/activity", activeChildId],
     queryFn: async () => {
-      const res = await fetch(`/api/infant-logs/${PARENT_STUDENT_ID}`);
+      const res = await fetch(`/api/activity?studentId=${activeChildId}`);
       return res.json() as Promise<any[]>;
     },
+    enabled: activeChildId !== null,
+  });
+
+  const { data: infantLogs } = useQuery({
+    queryKey: ["/api/infant-logs", activeChildId],
+    queryFn: async () => {
+      const res = await fetch(`/api/infant-logs/${activeChildId}`);
+      return res.json() as Promise<any[]>;
+    },
+    enabled: activeChildId !== null,
   });
 
   const { data: announcements } = useQuery({
@@ -30,7 +54,7 @@ export default function ParentFeed() {
     },
   });
 
-  if (isLoading) {
+  if (childrenLoading) {
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="text-muted-foreground text-sm">Loading...</div>
@@ -38,9 +62,46 @@ export default function ParentFeed() {
     );
   }
 
+  const multiChild = (children?.length ?? 0) > 1;
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 space-y-5 max-w-4xl">
+
+        {multiChild && children && (
+          <section>
+            <div className="flex gap-2 flex-wrap">
+              {children.map((child) => {
+                const isActive = child.id === activeChildId;
+                return (
+                  <button
+                    key={child.id}
+                    onClick={() => setSelectedChildId(child.id)}
+                    className={[
+                      "inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border transition-all",
+                      isActive
+                        ? "bg-primary text-white border-primary shadow-sm"
+                        : "bg-card text-foreground border-border hover:border-primary/50 hover:bg-primary/5",
+                    ].join(" ")}
+                  >
+                    <span
+                      className={[
+                        "inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold",
+                        isActive ? "bg-white/25 text-white" : "bg-primary/15 text-primary",
+                      ].join(" ")}
+                    >
+                      {child.firstName[0]}
+                    </span>
+                    {child.firstName}
+                    <span className={["text-xs font-normal", isActive ? "text-white/75" : "text-muted-foreground"].join(" ")}>
+                      {child.classroomName}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {announcements && announcements.length > 0 && (
           <section>
@@ -67,7 +128,9 @@ export default function ParentFeed() {
 
         {infantLogs && infantLogs.length > 0 && (
           <section>
-            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Today's Log — Luna</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
+              Today's Log — {activeChild?.firstName}
+            </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
               {infantLogs.map((log: any) => (
                 <InfantLogCard key={log.id} log={log} />
@@ -78,7 +141,9 @@ export default function ParentFeed() {
 
         <section>
           <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Activity</h2>
-          {posts && posts.length > 0 ? (
+          {postsLoading ? (
+            <div className="text-sm text-muted-foreground">Loading activity...</div>
+          ) : posts && posts.length > 0 ? (
             <div className="space-y-3">
               {posts.map((post: any, i: number) => (
                 <ActivityCard key={post.id} post={post} colorIndex={i} />

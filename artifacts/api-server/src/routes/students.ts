@@ -195,4 +195,28 @@ router.get("/parents", async (_req, res): Promise<void> => {
   })));
 });
 
+router.get("/parents/:parentId/students", async (req, res): Promise<void> => {
+  const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
+  if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }
+
+  const rows = await db.select({
+    student: studentsTable,
+    classroom: classroomsTable,
+  })
+    .from(studentParentsTable)
+    .innerJoin(studentsTable, eq(studentParentsTable.studentId, studentsTable.id))
+    .leftJoin(classroomsTable, eq(studentsTable.classroomId, classroomsTable.id))
+    .where(eq(studentParentsTable.parentId, parentId));
+
+  res.json(rows.map(({ student, classroom }) => ({
+    id: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    classroomId: student.classroomId,
+    classroomName: classroom?.name ?? "",
+    dateOfBirth: student.dateOfBirth,
+    ageMonths: calcAgeMonths(student.dateOfBirth),
+  })));
+});
+
 export default router;

@@ -91,6 +91,13 @@ export async function seedDatabase() {
     dateOfBirth: monthsAgo(7), enrollmentDate: monthsAgo(5),
   }).returning();
 
+  // Mia is Isabella's second child (older sibling in the Toddler room)
+  const [mia] = await db.insert(studentsTable).values({
+    schoolId: school.id, classroomId: toddler.id,
+    firstName: "Mia", lastName: "Martinez",
+    dateOfBirth: yearsAgo(2, 3), enrollmentDate: monthsAgo(14),
+  }).returning();
+
   const [mateo] = await db.insert(studentsTable).values({
     schoolId: school.id, classroomId: infantII.id,
     firstName: "Mateo", lastName: "Chen",
@@ -137,7 +144,7 @@ export async function seedDatabase() {
 
   // Parents (2 per student)
   const parentData = [
-    // Luna's parents
+    // Luna's parents (Isabella is also Mia's mom — multi-child demo)
     { firstName: "Isabella", lastName: "Martinez", email: "isabella.martinez@email.com", phone: "(512) 555-0101" },
     { firstName: "Carlos", lastName: "Martinez", email: "carlos.martinez@email.com", phone: "(512) 555-0102" },
     // Mateo's parents
@@ -176,6 +183,14 @@ export async function seedDatabase() {
       { studentId: student.id, parentId: parent2.id, relationship: relationships[1] },
     ]);
   }
+
+  // Isabella (parent 1) and Carlos (parent 2) also have Mia — multi-child demo
+  const isabellaMartinez = insertedParents[0];
+  const carlosMartinez = insertedParents[1];
+  await db.insert(studentParentsTable).values([
+    { studentId: mia.id, parentId: isabellaMartinez.id, relationship: "Mother" },
+    { studentId: mia.id, parentId: carlosMartinez.id, relationship: "Father" },
+  ]);
 
   // Authorized pickups
   const pickupData = allStudents.map(student => ([
@@ -289,6 +304,7 @@ export async function seedDatabase() {
   const todayStr = today.toISOString().slice(0, 10);
   await db.insert(studentBillingPlansTable).values([
     { studentId: luna.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(5) },
+    { studentId: mia.id, billingPlanId: partTime.id, assignedDate: monthsAgo(14) },
     { studentId: mateo.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(10) },
     { studentId: sofia.id, billingPlanId: partTime.id, assignedDate: monthsAgo(8) },
     { studentId: oliver.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(12) },
@@ -374,6 +390,10 @@ export async function seedDatabase() {
       checkInTime, dropOffPerson: "Isabella Martinez",
     },
     {
+      studentId: mia.id, date: todayDateStr,
+      checkInTime, dropOffPerson: "Carlos Martinez",
+    },
+    {
       studentId: mateo.id, date: todayDateStr,
       checkInTime, dropOffPerson: "Wei Chen",
     },
@@ -441,6 +461,16 @@ export async function seedDatabase() {
     createdAt: post4CreatedAt,
   }).returning();
   await db.insert(activityPostStudentsTable).values({ activityPostId: post4.id, studentId: daria.id });
+
+  // Activity post for Mia (Isabella's second child)
+  const post5CreatedAt = new Date(today);
+  post5CreatedAt.setHours(10, 0, 0, 0);
+  const [post5] = await db.insert(activityPostsTable).values({
+    staffId: priyaSharma.id,
+    content: "Mia had such a curious morning! She spent a long time exploring the color mixing activity and was delighted to discover orange from red and yellow.",
+    createdAt: post5CreatedAt,
+  }).returning();
+  await db.insert(activityPostStudentsTable).values({ activityPostId: post5.id, studentId: mia.id });
 
   // Infant logs for Luna (today)
   const logTime1 = new Date(today);
