@@ -344,5 +344,22 @@
   "profile.notif_email": "Correo Electrónico",
   "profile.notif_email_desc": "Resúmenes semanales y facturas",
   "profile.notif_saved": "Preferencias de notificación guardadas",
-  "profile.notif_failed": "Error al guardar preferencias"
+  "profile.notif_failed": "Error al guardar preferencias",
+
+  "profile.pickup_add_btn": "Agregar Persona",
+  "profile.pickup_remove_aria": "Eliminar persona autorizada",
+  "profile.pickup_removed": "Persona eliminada",
+  "profile.pickup_remove_failed": "Error al eliminar persona",
+  "profile.pickup_sheet_title": "Agregar Autorizado para Recoger",
+  "profile.pickup_sheet_desc": "Agrega a alguien autorizado para recoger a {name}",
+  "profile.pickup_name_label": "Nombre Completo",
+  "profile.pickup_name_placeholder": "ej. Abuela Rosa",
+  "profile.pickup_relationship_label": "Parentesco",
+  "profile.pickup_relationship_placeholder": "ej. Abuela",
+  "profile.pickup_err_name": "El nombre es obligatorio",
+  "profile.pickup_err_relationship": "El parentesco es obligatorio",
+  "profile.pickup_submit": "Agregar Persona",
+  "profile.pickup_submitting": "Agregando...",
+  "profile.pickup_added": "Persona agregada",
+  "profile.pickup_add_failed": "Error al agregar persona"
 }

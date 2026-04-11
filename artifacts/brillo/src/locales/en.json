@@ -344,5 +344,22 @@
   "profile.notif_email": "Email",
   "profile.notif_email_desc": "Weekly summaries and invoices",
   "profile.notif_saved": "Notification preferences saved",
-  "profile.notif_failed": "Failed to save preferences"
+  "profile.notif_failed": "Failed to save preferences",
+
+  "profile.pickup_add_btn": "Add Person",
+  "profile.pickup_remove_aria": "Remove authorized pickup",
+  "profile.pickup_removed": "Person removed",
+  "profile.pickup_remove_failed": "Failed to remove person",
+  "profile.pickup_sheet_title": "Add Authorized Pickup",
+  "profile.pickup_sheet_desc": "Add someone authorized to pick up {name}",
+  "profile.pickup_name_label": "Full Name",
+  "profile.pickup_name_placeholder": "e.g. Grandma Rosa",
+  "profile.pickup_relationship_label": "Relationship",
+  "profile.pickup_relationship_placeholder": "e.g. Grandmother",
+  "profile.pickup_err_name": "Name is required",
+  "profile.pickup_err_relationship": "Relationship is required",
+  "profile.pickup_submit": "Add Person",
+  "profile.pickup_submitting": "Adding...",
+  "profile.pickup_added": "Person added",
+  "profile.pickup_add_failed": "Failed to add person"
 }

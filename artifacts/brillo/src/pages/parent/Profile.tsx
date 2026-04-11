@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Phone, Mail, ShieldCheck,
+  Phone, Mail, ShieldCheck, Trash2,
   FileText, Upload, Syringe, Stethoscope,
   ClipboardList, Camera, Plus,
 } from "lucide-react";
@@ -61,6 +61,8 @@ export default function ParentProfile() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [addPickupOpen, setAddPickupOpen] = useState(false);
+  const [removingPickupId, setRemovingPickupId] = useState<number | null>(null);
 
   const { data: student, isLoading } = useQuery({
     queryKey: ["/api/students", STUDENT_ID],
@@ -81,6 +83,20 @@ export default function ParentProfile() {
   const activeDocs = documents?.filter(
     (d) => docStatus(d.expirationDate) !== "expired"
   ) ?? [];
+
+  async function removePickup(pickupId: number) {
+    setRemovingPickupId(pickupId);
+    try {
+      const res = await fetch(`/api/authorized-pickups/${pickupId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      await queryClient.invalidateQueries({ queryKey: ["/api/students", STUDENT_ID] });
+      toast({ title: t("profile.pickup_removed") });
+    } catch {
+      toast({ title: t("profile.pickup_remove_failed"), variant: "destructive" });
+    } finally {
+      setRemovingPickupId(null);
+    }
+  }
 
   const card = "bg-card border border-card-border rounded-2xl p-4 shadow-xs";
 
@@ -185,7 +201,16 @@ export default function ParentProfile() {
 
         {/* ── Authorized Pickups ─────────────────────────────────── */}
         <div className="space-y-3">
-          <SectionLabel>{t("profile.authorized_pickups")}</SectionLabel>
+          <div className="flex items-center justify-between">
+            <SectionLabel>{t("profile.authorized_pickups")}</SectionLabel>
+            <button
+              onClick={() => setAddPickupOpen(true)}
+              className="flex items-center gap-1.5 bg-primary text-primary-foreground text-xs font-semibold px-3 py-2 rounded-xl hover:opacity-90 active:scale-[0.98] transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {t("profile.pickup_add_btn")}
+            </button>
+          </div>
           {isLoading ? (
             <div className={`${card} h-16 animate-pulse`} />
           ) : (student?.authorizedPickups ?? []).length > 0 ? (
@@ -203,13 +228,21 @@ export default function ParentProfile() {
                       <div className="text-sm font-semibold text-foreground">{p.name}</div>
                       <div className="text-xs text-muted-foreground mt-0.5">{p.relationship}</div>
                     </div>
+                    <button
+                      onClick={() => removePickup(p.id)}
+                      disabled={removingPickupId === p.id}
+                      aria-label={t("profile.pickup_remove_aria")}
+                      className="w-8 h-8 rounded-xl flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
-            <div className={`${card} text-sm text-muted-foreground`}>
-              {t("profile.no_pickups")}
+            <div className={`${card} flex items-center justify-between`}>
+              <span className="text-sm text-muted-foreground">{t("profile.no_pickups")}</span>
             </div>
           )}
         </div>
@@ -277,6 +310,7 @@ export default function ParentProfile() {
       </div>
 
       <UploadDocumentSheet open={uploadOpen} onClose={() => setUploadOpen(false)} />
+      <AddPickupSheet open={addPickupOpen} onClose={() => setAddPickupOpen(false)} />
     </div>
   );
 }
@@ -403,6 +437,97 @@ function UploadDocumentSheet({ open, onClose }: { open: boolean; onClose: () => 
           className="w-full bg-primary text-primary-foreground rounded-2xl py-3.5 text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
         >
           {submitting ? t("billing.upload_submitting") : t("billing.upload_submit")}
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/* ── Add Pickup Sheet ────────────────────────────────────────────── */
+
+function AddPickupSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [relationship, setRelationship] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; relationship?: string }>({});
+
+  const reset = () => {
+    setName("");
+    setRelationship("");
+    setErrors({});
+    setSubmitting(false);
+  };
+
+  const handleClose = () => { reset(); onClose(); };
+
+  const handleSubmit = async () => {
+    const errs: { name?: string; relationship?: string } = {};
+    if (!name.trim()) errs.name = t("profile.pickup_err_name");
+    if (!relationship.trim()) errs.relationship = t("profile.pickup_err_relationship");
+    if (Object.keys(errs).length) { setErrors(errs); return; }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/students/${STUDENT_ID}/authorized-pickups`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), relationship: relationship.trim() }),
+      });
+      if (!res.ok) throw new Error();
+      await queryClient.invalidateQueries({ queryKey: ["/api/students", STUDENT_ID] });
+      toast({ title: t("profile.pickup_added") });
+      handleClose();
+    } catch {
+      toast({ title: t("profile.pickup_add_failed"), variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(o) => { if (!o) handleClose(); }}
+      title={t("profile.pickup_sheet_title")}
+      description={t("profile.pickup_sheet_desc", { name: STUDENT_FIRST_NAME })}
+    >
+      <div className="space-y-4 pt-1">
+        <div>
+          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
+            {t("profile.pickup_name_label")}
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => { setName(e.target.value); setErrors((ev) => ({ ...ev, name: undefined })); }}
+            placeholder={t("profile.pickup_name_placeholder")}
+            className={`w-full bg-muted rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/40 border ${errors.name ? "border-destructive" : "border-transparent"}`}
+          />
+          {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
+        </div>
+
+        <div>
+          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
+            {t("profile.pickup_relationship_label")}
+          </label>
+          <input
+            type="text"
+            value={relationship}
+            onChange={(e) => { setRelationship(e.target.value); setErrors((ev) => ({ ...ev, relationship: undefined })); }}
+            placeholder={t("profile.pickup_relationship_placeholder")}
+            className={`w-full bg-muted rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/40 border ${errors.relationship ? "border-destructive" : "border-transparent"}`}
+          />
+          {errors.relationship && <p className="text-xs text-destructive mt-1">{errors.relationship}</p>}
+        </div>
+
+        <button
+          onClick={handleSubmit}
+          disabled={submitting}
+          className="w-full bg-primary text-primary-foreground rounded-2xl py-3.5 text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
+        >
+          {submitting ? t("profile.pickup_submitting") : t("profile.pickup_submit")}
         </button>
       </div>
     </BottomSheet>

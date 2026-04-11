@@ -195,6 +195,34 @@ router.get("/parents", async (_req, res): Promise<void> => {
   })));
 });
 
+router.post("/students/:id/authorized-pickups", async (req, res): Promise<void> => {
+  const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { name, relationship } = req.body;
+  if (!name?.trim() || !relationship?.trim()) {
+    res.status(400).json({ error: "name and relationship are required" }); return;
+  }
+
+  const [pickup] = await db.insert(authorizedPickupsTable).values({
+    studentId,
+    name: name.trim(),
+    relationship: relationship.trim(),
+  }).returning();
+
+  res.status(201).json({ id: pickup.id, name: pickup.name, relationship: pickup.relationship });
+});
+
+router.delete("/authorized-pickups/:id", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [deleted] = await db.delete(authorizedPickupsTable).where(eq(authorizedPickupsTable.id, id)).returning();
+  if (!deleted) { res.status(404).json({ error: "Not found" }); return; }
+
+  res.json({ success: true });
+});
+
 router.patch("/parents/:parentId/notifications", async (req, res): Promise<void> => {
   const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
   if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }
