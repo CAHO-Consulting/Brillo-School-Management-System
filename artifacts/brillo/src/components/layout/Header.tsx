@@ -7,7 +7,7 @@ export function Header() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 bg-background border-b border-border px-4 pt-12 pb-3 flex items-center justify-between">
+    <header className="sticky top-0 z-50 bg-card border-b border-border px-4 pt-12 pb-3 flex items-center justify-between">
       <div>
         <span
           className="text-xl font-semibold text-primary"

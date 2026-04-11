@@ -58,7 +58,7 @@ export function BottomNav() {
   const items = navFor(role);
 
   return (
-    <nav className="sticky bottom-0 bg-background border-t border-border px-2 pb-6 pt-2 flex items-center justify-around z-40">
+    <nav className="sticky bottom-0 bg-card border-t border-border px-2 pb-6 pt-2 flex items-center justify-around z-40">
       {items.map((item) => {
         const active = location === item.path || (item.path !== "/" && location.startsWith(item.path));
         return (
