@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, studentsTable, classroomsTable, parentsTable, studentParentsTable, authorizedPickupsTable, attendanceTable, billingPlansTable, studentBillingPlansTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { db, studentsTable, classroomsTable, parentsTable, studentParentsTable, authorizedPickupsTable, attendanceTable, billingPlansTable, studentBillingPlansTable, staffTable } from "@workspace/db";
+import { eq, and, sql, inArray, or } from "drizzle-orm";
 import {
   CreateStudentBody, AddStudentParentBody,
 } from "@workspace/api-zod";
@@ -247,6 +247,75 @@ router.patch("/parents/:parentId/notifications", async (req, res): Promise<void>
     notificationSms: updated.notificationSms,
     notificationEmail: updated.notificationEmail,
   });
+});
+
+router.get("/parents/:parentId/staff-contacts", async (req, res): Promise<void> => {
+  const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
+  if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }
+
+  // Get all students linked to this parent
+  const studentLinks = await db.select({ studentId: studentParentsTable.studentId })
+    .from(studentParentsTable)
+    .where(eq(studentParentsTable.parentId, parentId));
+  const studentIds = studentLinks.map(l => l.studentId);
+
+  // Get classrooms for those students
+  let classroomIds: number[] = [];
+  if (studentIds.length > 0) {
+    const students = await db.select({ classroomId: studentsTable.classroomId, firstName: studentsTable.firstName, lastName: studentsTable.lastName, id: studentsTable.id })
+      .from(studentsTable)
+      .where(inArray(studentsTable.id, studentIds));
+    classroomIds = students.filter(s => s.classroomId !== null).map(s => s.classroomId as number);
+  }
+
+  // Get lead teachers for those classrooms
+  const teacherResults: { id: number; firstName: string; lastName: string; role: string; classroomId: number | null }[] = [];
+  if (classroomIds.length > 0) {
+    const teachers = await db.select({
+      id: staffTable.id,
+      firstName: staffTable.firstName,
+      lastName: staffTable.lastName,
+      role: staffTable.role,
+      classroomId: staffTable.classroomId,
+    }).from(staffTable)
+      .where(and(
+        inArray(staffTable.classroomId, classroomIds),
+        or(eq(staffTable.role, "teacher"), eq(staffTable.role, "elevated_teacher"))
+      ));
+    teacherResults.push(...teachers);
+  }
+
+  // Get all administrators
+  const admins = await db.select({
+    id: staffTable.id,
+    firstName: staffTable.firstName,
+    lastName: staffTable.lastName,
+    role: staffTable.role,
+    classroomId: staffTable.classroomId,
+  }).from(staffTable)
+    .where(or(eq(staffTable.role, "administrator"), eq(staffTable.role, "super_admin")));
+
+  // Deduplicate by id
+  const seen = new Set<number>();
+  const contacts: { id: number; firstName: string; lastName: string; role: string; classroomId: number | null }[] = [];
+  for (const s of [...teacherResults, ...admins]) {
+    if (!seen.has(s.id)) { seen.add(s.id); contacts.push(s); }
+  }
+
+  // Get classroom names
+  const allClassroomIds = [...new Set(contacts.map(c => c.classroomId).filter(Boolean) as number[])];
+  const classrooms = allClassroomIds.length > 0
+    ? await db.select().from(classroomsTable).where(inArray(classroomsTable.id, allClassroomIds))
+    : [];
+  const classroomMap = new Map(classrooms.map(c => [c.id, c.name]));
+
+  res.json(contacts.map(c => ({
+    id: c.id,
+    firstName: c.firstName,
+    lastName: c.lastName,
+    role: c.role,
+    classroomName: c.classroomId ? (classroomMap.get(c.classroomId) ?? null) : null,
+  })));
 });
 
 router.get("/classroom/:classroomId/contacts", async (req, res): Promise<void> => {

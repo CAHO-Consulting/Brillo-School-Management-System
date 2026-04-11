@@ -50,6 +50,7 @@ function AppRoutes() {
         <Switch>
           <Route path="/" component={ParentFeed} />
           <Route path="/activity" component={ParentActivity} />
+          <Route path="/messages" component={ParentMessages} />
           <Route path="/billing" component={ParentBilling} />
           <Route path="/profile" component={ParentProfile} />
           <Route path="/settings" component={ParentSettings} />

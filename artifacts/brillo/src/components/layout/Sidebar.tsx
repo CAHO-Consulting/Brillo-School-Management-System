@@ -14,6 +14,7 @@ function navFor(role: string): NavItem[] {
       return [
         { key: "nav.home",       path: "/",          icon: <Home className="w-5 h-5" /> },
         { key: "nav.activity",   path: "/activity",  icon: <Activity className="w-5 h-5" /> },
+        { key: "nav.messages",   path: "/messages",  icon: <MessageCircle className="w-5 h-5" /> },
         { key: "nav.billing",    path: "/billing",   icon: <CreditCard className="w-5 h-5" /> },
         { key: "nav.profile",    path: "/profile",   icon: <User className="w-5 h-5" /> },
         { key: "nav.settings",   path: "/settings",  icon: <Settings className="w-5 h-5" /> },
