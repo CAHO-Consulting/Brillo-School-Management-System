@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
@@ -10,12 +10,23 @@ import { useI18n } from "@/lib/i18n";
 const PARENT_ID = 1;
 const PARENT_TYPE = "parent";
 
-type Contact = {
+type RawContact = {
   id: number;
   firstName: string;
   lastName: string;
   role: string;
   classroomName: string | null;
+};
+
+type DisplayContact = {
+  id: number;
+  displayName: string;
+  avatarFirst: string;
+  avatarLast: string;
+  badgeKey: string;
+  badgeColor: string;
+  subtitle: string | null;
+  allAdminIds?: number[];
 };
 
 type Thread = {
@@ -28,26 +39,51 @@ type Thread = {
   studentName: string | null;
 };
 
-function roleBadgeLabel(role: string, t: (k: string) => string): string {
-  if (role === "administrator" || role === "super_admin") return t("messages.role_admin");
-  if (role === "elevated_teacher") return t("messages.role_lead_teacher");
-  return t("messages.role_teacher");
-}
+function buildDisplayContacts(contacts: RawContact[], t: (k: string) => string): DisplayContact[] {
+  const result: DisplayContact[] = [];
 
-function roleBadgeColor(role: string): string {
-  if (role === "administrator" || role === "super_admin") return "bg-amber-100 text-amber-700";
-  return "bg-secondary/15 text-secondary";
+  const teachers = contacts.filter((c) => c.role === "elevated_teacher");
+  const admins = contacts.filter(
+    (c) => c.role === "administrator" || c.role === "super_admin"
+  );
+
+  for (const tc of teachers) {
+    result.push({
+      id: tc.id,
+      displayName: `${tc.firstName} ${tc.lastName}`,
+      avatarFirst: tc.firstName,
+      avatarLast: tc.lastName,
+      badgeKey: t("messages.role_lead_teacher"),
+      badgeColor: "bg-secondary/15 text-secondary",
+      subtitle: tc.classroomName,
+    });
+  }
+
+  if (admins.length > 0) {
+    result.push({
+      id: admins[0].id,
+      displayName: t("messages.administration"),
+      avatarFirst: t("messages.administration"),
+      avatarLast: "",
+      badgeKey: t("messages.role_admin"),
+      badgeColor: "bg-amber-100 text-amber-700",
+      subtitle: null,
+      allAdminIds: admins.map((a) => a.id),
+    });
+  }
+
+  return result;
 }
 
 export default function ParentMessages() {
   const { t } = useI18n();
-  const [activeContact, setActiveContact] = useState<{ contact: Contact; thread: Thread | null } | null>(null);
+  const [activeContact, setActiveContact] = useState<DisplayContact | null>(null);
 
-  const { data: contacts, isLoading: contactsLoading } = useQuery({
+  const { data: rawContacts, isLoading } = useQuery({
     queryKey: ["/api/parents/staff-contacts", PARENT_ID],
     queryFn: async () => {
       const res = await fetch(`/api/parents/${PARENT_ID}/staff-contacts`);
-      return res.json() as Promise<Contact[]>;
+      return res.json() as Promise<RawContact[]>;
     },
   });
 
@@ -60,22 +96,28 @@ export default function ParentMessages() {
     refetchInterval: 10000,
   });
 
+  const contacts = useMemo(
+    () => (rawContacts ? buildDisplayContacts(rawContacts, t) : []),
+    [rawContacts, t]
+  );
+
+  const threadMap = useMemo(() => {
+    const m = new Map<number, Thread>();
+    threads?.forEach((th) => m.set(th.recipientId, th));
+    return m;
+  }, [threads]);
+
   if (activeContact) {
     return (
       <ThreadView
-        contact={activeContact.contact}
-        thread={activeContact.thread}
+        contact={activeContact}
+        threadMap={threadMap}
         senderId={PARENT_ID}
         senderType={PARENT_TYPE}
         onBack={() => setActiveContact(null)}
       />
     );
   }
-
-  const threadMap = new Map<number, Thread>();
-  threads?.forEach((th) => threadMap.set(th.recipientId, th));
-
-  const isLoading = contactsLoading;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -90,32 +132,37 @@ export default function ParentMessages() {
               <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-20" />
             ))}
           </div>
-        ) : contacts && contacts.length > 0 ? (
+        ) : contacts.length > 0 ? (
           <div className="space-y-2">
             {contacts.map((contact, i) => {
-              const thread = threadMap.get(contact.id) ?? null;
-              const name = `${contact.firstName} ${contact.lastName}`;
-              const badge = roleBadgeLabel(contact.role, t);
-              const badgeColor = roleBadgeColor(contact.role);
+              const thread = threadMap.get(contact.id) ??
+                contact.allAdminIds?.map((aid) => threadMap.get(aid)).find(Boolean) ??
+                null;
+
+              const totalUnread = contact.allAdminIds
+                ? contact.allAdminIds.reduce((sum, aid) => sum + (threadMap.get(aid)?.unreadCount ?? 0), 0)
+                : (thread?.unreadCount ?? 0);
 
               return (
                 <button
                   key={contact.id}
-                  onClick={() => setActiveContact({ contact, thread })}
+                  onClick={() => setActiveContact(contact)}
                   className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors"
                 >
                   <div className="flex items-center gap-3">
                     <Avatar
-                      firstName={contact.firstName}
-                      lastName={contact.lastName}
+                      firstName={contact.avatarFirst}
+                      lastName={contact.avatarLast}
                       colorIndex={i}
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-semibold text-sm text-foreground truncate">{name}</span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeColor}`}>
-                            {badge}
+                          <span className="font-semibold text-sm text-foreground truncate">
+                            {contact.displayName}
+                          </span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${contact.badgeColor}`}>
+                            {contact.badgeKey}
                           </span>
                         </div>
                         {thread && (
@@ -125,8 +172,8 @@ export default function ParentMessages() {
                         )}
                       </div>
 
-                      {contact.classroomName && (
-                        <div className="text-[11px] text-muted-foreground mt-0.5">{contact.classroomName}</div>
+                      {contact.subtitle && (
+                        <div className="text-[11px] text-muted-foreground mt-0.5">{contact.subtitle}</div>
                       )}
 
                       <p className="text-sm text-muted-foreground truncate mt-1">
@@ -134,9 +181,9 @@ export default function ParentMessages() {
                       </p>
                     </div>
 
-                    {thread && thread.unreadCount > 0 && (
+                    {totalUnread > 0 && (
                       <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold shrink-0">
-                        {thread.unreadCount}
+                        {totalUnread > 9 ? "9+" : totalUnread}
                       </span>
                     )}
                   </div>
@@ -154,9 +201,9 @@ export default function ParentMessages() {
 
 /* ── Thread view ───────────────────────────────────────────────────── */
 
-function ThreadView({ contact, thread, senderId, senderType, onBack }: {
-  contact: Contact;
-  thread: Thread | null;
+function ThreadView({ contact, threadMap, senderId, senderType, onBack }: {
+  contact: DisplayContact;
+  threadMap: Map<number, Thread>;
   senderId: number;
   senderType: string;
   onBack: () => void;
@@ -167,7 +214,6 @@ function ThreadView({ contact, thread, senderId, senderType, onBack }: {
 
   const partnerId = contact.id;
   const partnerType = "staff";
-  const partnerName = `${contact.firstName} ${contact.lastName}`;
 
   const { data: messages } = useQuery({
     queryKey: ["/api/messages/thread", senderId, partnerId],
@@ -203,20 +249,19 @@ function ThreadView({ contact, thread, senderId, senderType, onBack }: {
     onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
   });
 
-  const badge = roleBadgeLabel(contact.role, t);
-  const badgeColor = roleBadgeColor(contact.role);
-
   return (
     <div className="flex flex-col flex-1 overflow-hidden h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
         <div className="flex-1 text-center min-w-0">
-          <div className="font-semibold text-sm text-foreground truncate">{partnerName}</div>
+          <div className="font-semibold text-sm text-foreground truncate">{contact.displayName}</div>
           <div className="flex items-center justify-center gap-1.5 mt-0.5">
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeColor}`}>{badge}</span>
-            {contact.classroomName && (
-              <span className="text-[11px] text-muted-foreground">{contact.classroomName}</span>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${contact.badgeColor}`}>
+              {contact.badgeKey}
+            </span>
+            {contact.subtitle && (
+              <span className="text-[11px] text-muted-foreground">{contact.subtitle}</span>
             )}
           </div>
         </div>

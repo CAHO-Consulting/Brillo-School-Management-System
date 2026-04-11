@@ -198,6 +198,7 @@
   "messages.role_teacher": "Maestra",
   "messages.role_lead_teacher": "Maestra Titular",
   "messages.role_admin": "Admin",
+  "messages.administration": "Administración",
 
   "attendance.title": "Asistencia",
   "attendance.present": "Presentes",

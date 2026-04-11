@@ -198,6 +198,7 @@
   "messages.role_teacher": "Teacher",
   "messages.role_lead_teacher": "Lead Teacher",
   "messages.role_admin": "Admin",
+  "messages.administration": "Administration",
 
   "attendance.title": "Attendance",
   "attendance.present": "Present",
