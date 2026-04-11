@@ -148,7 +148,7 @@ router.get("/students/:id", async (req, res): Promise<void> => {
       notificationSms: parent.notificationSms,
       notificationEmail: parent.notificationEmail,
     })),
-    authorizedPickups: pickups.map(p => ({ id: p.id, name: p.name, relationship: p.relationship })),
+    authorizedPickups: pickups.map(p => ({ id: p.id, name: p.name, relationship: p.relationship, idFileName: p.idFileName ?? null })),
     billingPlan: planLink?.plan ? {
       id: planLink.plan.id,
       name: planLink.plan.name,
@@ -199,18 +199,22 @@ router.post("/students/:id/authorized-pickups", async (req, res): Promise<void> 
   const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const { name, relationship } = req.body;
+  const { name, relationship, idFileName } = req.body;
   if (!name?.trim() || !relationship?.trim()) {
     res.status(400).json({ error: "name and relationship are required" }); return;
+  }
+  if (!idFileName?.trim()) {
+    res.status(400).json({ error: "idFileName is required" }); return;
   }
 
   const [pickup] = await db.insert(authorizedPickupsTable).values({
     studentId,
     name: name.trim(),
     relationship: relationship.trim(),
+    idFileName: idFileName.trim(),
   }).returning();
 
-  res.status(201).json({ id: pickup.id, name: pickup.name, relationship: pickup.relationship });
+  res.status(201).json({ id: pickup.id, name: pickup.name, relationship: pickup.relationship, idFileName: pickup.idFileName });
 });
 
 router.delete("/authorized-pickups/:id", async (req, res): Promise<void> => {

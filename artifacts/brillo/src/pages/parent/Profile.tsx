@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Phone, Mail, ShieldCheck, Trash2,
+  Phone, Mail, ShieldCheck, Trash2, IdCard, Paperclip,
   FileText, Upload, Syringe, Stethoscope,
   ClipboardList, Camera, Plus,
 } from "lucide-react";
@@ -227,6 +227,12 @@ export default function ParentProfile() {
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-semibold text-foreground">{p.name}</div>
                       <div className="text-xs text-muted-foreground mt-0.5">{p.relationship}</div>
+                      {p.idFileName && (
+                        <div className="flex items-center gap-1 mt-1.5">
+                          <IdCard className="w-3 h-3 text-primary shrink-0" />
+                          <span className="text-[10px] text-primary font-medium truncate">{p.idFileName}</span>
+                        </div>
+                      )}
                     </div>
                     <button
                       onClick={() => removePickup(p.id)}
@@ -450,22 +456,33 @@ function AddPickupSheet({ open, onClose }: { open: boolean; onClose: () => void 
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [relationship, setRelationship] = useState("");
+  const [idFileName, setIdFileName] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; relationship?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; relationship?: string; id?: string }>({});
 
   const reset = () => {
     setName("");
     setRelationship("");
+    setIdFileName("");
     setErrors({});
     setSubmitting(false);
   };
 
   const handleClose = () => { reset(); onClose(); };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setIdFileName(file.name);
+      setErrors((ev) => ({ ...ev, id: undefined }));
+    }
+  };
+
   const handleSubmit = async () => {
-    const errs: { name?: string; relationship?: string } = {};
+    const errs: { name?: string; relationship?: string; id?: string } = {};
     if (!name.trim()) errs.name = t("profile.pickup_err_name");
     if (!relationship.trim()) errs.relationship = t("profile.pickup_err_relationship");
+    if (!idFileName.trim()) errs.id = t("profile.pickup_err_id");
     if (Object.keys(errs).length) { setErrors(errs); return; }
 
     setSubmitting(true);
@@ -473,7 +490,7 @@ function AddPickupSheet({ open, onClose }: { open: boolean; onClose: () => void 
       const res = await fetch(`/api/students/${STUDENT_ID}/authorized-pickups`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), relationship: relationship.trim() }),
+        body: JSON.stringify({ name: name.trim(), relationship: relationship.trim(), idFileName: idFileName.trim() }),
       });
       if (!res.ok) throw new Error();
       await queryClient.invalidateQueries({ queryKey: ["/api/students", STUDENT_ID] });
@@ -494,6 +511,7 @@ function AddPickupSheet({ open, onClose }: { open: boolean; onClose: () => void 
       description={t("profile.pickup_sheet_desc", { name: STUDENT_FIRST_NAME })}
     >
       <div className="space-y-4 pt-1">
+        {/* Name */}
         <div>
           <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
             {t("profile.pickup_name_label")}
@@ -508,6 +526,7 @@ function AddPickupSheet({ open, onClose }: { open: boolean; onClose: () => void 
           {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
         </div>
 
+        {/* Relationship */}
         <div>
           <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
             {t("profile.pickup_relationship_label")}
@@ -520,6 +539,42 @@ function AddPickupSheet({ open, onClose }: { open: boolean; onClose: () => void 
             className={`w-full bg-muted rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/40 border ${errors.relationship ? "border-destructive" : "border-transparent"}`}
           />
           {errors.relationship && <p className="text-xs text-destructive mt-1">{errors.relationship}</p>}
+        </div>
+
+        {/* Government-issued ID (required) */}
+        <div>
+          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
+            {t("profile.pickup_id_label")}
+            <span className="ml-1 text-destructive">*</span>
+          </label>
+          <input
+            type="file"
+            accept="image/*,.pdf"
+            onChange={handleFileChange}
+            className="hidden"
+            id="pickup-id-file"
+          />
+          <label
+            htmlFor="pickup-id-file"
+            className={`flex items-center gap-3 w-full bg-muted rounded-xl px-4 py-3 cursor-pointer border transition-colors ${
+              errors.id ? "border-destructive" : idFileName ? "border-primary/40 bg-primary/5" : "border-transparent hover:border-primary/20"
+            }`}
+          >
+            {idFileName ? (
+              <>
+                <IdCard className="w-4.5 h-4.5 text-primary shrink-0" />
+                <span className="text-sm text-foreground font-medium truncate flex-1">{idFileName}</span>
+                <span className="text-xs text-primary font-semibold shrink-0">{t("profile.pickup_id_change")}</span>
+              </>
+            ) : (
+              <>
+                <Paperclip className="w-4.5 h-4.5 text-muted-foreground shrink-0" />
+                <span className="text-sm text-muted-foreground flex-1">{t("profile.pickup_id_placeholder")}</span>
+              </>
+            )}
+          </label>
+          <p className="text-[10px] text-muted-foreground mt-1.5">{t("profile.pickup_id_hint")}</p>
+          {errors.id && <p className="text-xs text-destructive mt-1">{errors.id}</p>}
         </div>
 
         <button

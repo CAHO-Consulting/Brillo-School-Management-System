@@ -26,6 +26,7 @@ export const authorizedPickupsTable = pgTable("authorized_pickups", {
   studentId: integer("student_id").notNull(),
   name: text("name").notNull(),
   relationship: text("relationship").notNull(),
+  idFileName: text("id_file_name"),
 });
 
 export const insertParentSchema = createInsertSchema(parentsTable).omit({ id: true, createdAt: true });
