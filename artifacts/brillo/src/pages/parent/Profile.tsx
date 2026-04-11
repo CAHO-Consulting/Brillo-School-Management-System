@@ -1,0 +1,512 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  User, Phone, Mail, ShieldCheck, Bell, BellOff,
+  MessageSquare, FileText, Upload, Syringe, Stethoscope,
+  ClipboardList, Camera, Plus, Smartphone,
+} from "lucide-react";
+import { fmtDate } from "@/lib/fmt";
+import { StatusBadge } from "@/components/StatusBadge";
+import { BottomSheet } from "@/components/BottomSheet";
+import { EmptyState } from "@/components/EmptyState";
+import { toast } from "@/hooks/use-toast";
+import { useI18n } from "@/lib/i18n";
+
+const PARENT_ID = 1;
+const STUDENT_ID = 1;
+const STUDENT_FIRST_NAME = "Luna";
+
+/* ── helpers ─────────────────────────────────────────────────────── */
+
+function fmtAge(dob: string, t: (k: string, p?: any) => string): string {
+  const birth = new Date(dob);
+  const now = new Date();
+  const totalMonths =
+    (now.getFullYear() - birth.getFullYear()) * 12 +
+    (now.getMonth() - birth.getMonth());
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+  if (years === 0) return t("profile.age_months", { months });
+  if (months === 0) return t("profile.age_years", { years });
+  return t("profile.age_years_months", { years, months });
+}
+
+function initials(first: string, last: string) {
+  return `${first[0] ?? ""}${last[0] ?? ""}`.toUpperCase();
+}
+
+function docStatus(expirationDate: string | null): string {
+  if (!expirationDate) return "valid";
+  const exp = new Date(expirationDate + "T00:00:00");
+  const now = new Date();
+  const daysUntil = Math.ceil((exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysUntil < 0) return "expired";
+  if (daysUntil <= 30) return "expiring_soon";
+  return "valid";
+}
+
+/* ── section label ───────────────────────────────────────────────── */
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="text-xs font-bold text-primary uppercase tracking-wider">
+      {children}
+    </h2>
+  );
+}
+
+/* ── toggle row ──────────────────────────────────────────────────── */
+
+function ToggleRow({
+  icon: Icon,
+  label,
+  desc,
+  checked,
+  onChange,
+}: {
+  icon: React.FC<any>;
+  label: string;
+  desc: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 py-3.5 border-b border-card-border last:border-0">
+      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${checked ? "bg-primary/10" : "bg-muted"}`}>
+        <Icon className={`w-4.5 h-4.5 ${checked ? "text-primary" : "text-muted-foreground"}`} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold text-foreground">{label}</div>
+        <div className="text-xs text-muted-foreground mt-0.5">{desc}</div>
+      </div>
+      <button
+        onClick={() => onChange(!checked)}
+        role="switch"
+        aria-checked={checked}
+        className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 ${checked ? "bg-primary" : "bg-muted-foreground/30"}`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`}
+        />
+      </button>
+    </div>
+  );
+}
+
+/* ── main component ──────────────────────────────────────────────── */
+
+export default function ParentProfile() {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  const { data: student, isLoading } = useQuery({
+    queryKey: ["/api/students", STUDENT_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/students/${STUDENT_ID}`);
+      return res.json() as Promise<any>;
+    },
+  });
+
+  const { data: documents, isLoading: docsLoading } = useQuery({
+    queryKey: ["/api/documents", "student", STUDENT_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/documents?studentId=${STUDENT_ID}`);
+      return res.json() as Promise<any[]>;
+    },
+  });
+
+  const activeDocs = documents?.filter(
+    (d) => docStatus(d.expirationDate) !== "expired"
+  ) ?? [];
+
+  const me = student?.parents?.find((p: any) => p.id === PARENT_ID) ?? student?.parents?.[0];
+
+  const [notifPush, setNotifPush] = useState<boolean | null>(null);
+  const [notifSms, setNotifSms] = useState<boolean | null>(null);
+  const [notifEmail, setNotifEmail] = useState<boolean | null>(null);
+
+  const push = notifPush !== null ? notifPush : (me?.notificationPush ?? true);
+  const sms  = notifSms  !== null ? notifSms  : (me?.notificationSms  ?? true);
+  const email = notifEmail !== null ? notifEmail : (me?.notificationEmail ?? true);
+
+  async function patchNotif(field: string, value: boolean) {
+    try {
+      const res = await fetch(`/api/parents/${PARENT_ID}/notifications`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [field]: value }),
+      });
+      if (!res.ok) throw new Error();
+      await queryClient.invalidateQueries({ queryKey: ["/api/students", STUDENT_ID] });
+      toast({ title: t("profile.notif_saved") });
+    } catch {
+      toast({ title: t("profile.notif_failed"), variant: "destructive" });
+    }
+  }
+
+  const card = "bg-card border border-card-border rounded-2xl p-4 shadow-xs";
+
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl space-y-6">
+
+        {/* ── Child Info ─────────────────────────────────────────── */}
+        <div className="space-y-3">
+          <SectionLabel>{t("profile.child_info")}</SectionLabel>
+          {isLoading ? (
+            <div className={`${card} h-24 animate-pulse`} />
+          ) : student ? (
+            <div className={card}>
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-primary/15 flex items-center justify-center shrink-0">
+                  <span className="text-lg font-bold text-primary">
+                    {initials(student.firstName, student.lastName)}
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-base font-bold text-foreground">
+                    {student.firstName} {student.lastName}
+                  </div>
+                  <div className="text-sm text-muted-foreground mt-0.5">
+                    {fmtAge(student.dateOfBirth, t)}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="bg-muted rounded-xl px-3 py-2.5">
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    {t("profile.classroom")}
+                  </div>
+                  <div className="text-sm font-semibold text-foreground mt-0.5 truncate">
+                    {student.classroomName || "—"}
+                  </div>
+                </div>
+                <div className="bg-muted rounded-xl px-3 py-2.5">
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    {t("profile.enrolled")}
+                  </div>
+                  <div className="text-sm font-semibold text-foreground mt-0.5">
+                    {fmtDate(student.enrollmentDate)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* ── Linked Parents ─────────────────────────────────────── */}
+        <div className="space-y-3">
+          <SectionLabel>{t("profile.linked_parents")}</SectionLabel>
+          {isLoading ? (
+            <div className={`${card} h-20 animate-pulse`} />
+          ) : (student?.parents ?? []).length > 0 ? (
+            <div className="space-y-2.5">
+              {(student.parents as any[]).map((p: any) => (
+                <div key={p.id} className={card}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-secondary/15 flex items-center justify-center shrink-0">
+                      <span className="text-sm font-bold text-secondary">
+                        {initials(p.firstName, p.lastName)}
+                      </span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-foreground">
+                          {p.firstName} {p.lastName}
+                        </span>
+                        {p.id === PARENT_ID && (
+                          <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">
+                            {t("profile.me_badge")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{p.relationship}</div>
+                    </div>
+                  </div>
+                  <div className="mt-3 space-y-1.5">
+                    {p.phone && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <span>{p.phone}</span>
+                      </div>
+                    )}
+                    {p.email && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{p.email}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={`${card} text-sm text-muted-foreground`}>—</div>
+          )}
+        </div>
+
+        {/* ── Authorized Pickups ─────────────────────────────────── */}
+        <div className="space-y-3">
+          <SectionLabel>{t("profile.authorized_pickups")}</SectionLabel>
+          {isLoading ? (
+            <div className={`${card} h-16 animate-pulse`} />
+          ) : (student?.authorizedPickups ?? []).length > 0 ? (
+            <div className={card}>
+              <div className="space-y-3">
+                {(student.authorizedPickups as any[]).map((p: any, idx: number) => (
+                  <div
+                    key={p.id}
+                    className={`flex items-center gap-3 ${idx < student.authorizedPickups.length - 1 ? "pb-3 border-b border-card-border" : ""}`}
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-4 h-4 text-amber-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-foreground">{p.name}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{p.relationship}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className={`${card} text-sm text-muted-foreground`}>
+              {t("profile.no_pickups")}
+            </div>
+          )}
+        </div>
+
+        {/* ── My Notifications ───────────────────────────────────── */}
+        {me && (
+          <div className="space-y-3">
+            <SectionLabel>{t("profile.my_notifications")}</SectionLabel>
+            <div className={card}>
+              <ToggleRow
+                icon={Smartphone}
+                label={t("profile.notif_push")}
+                desc={t("profile.notif_push_desc")}
+                checked={push}
+                onChange={(v) => {
+                  setNotifPush(v);
+                  patchNotif("notificationPush", v);
+                }}
+              />
+              <ToggleRow
+                icon={MessageSquare}
+                label={t("profile.notif_sms")}
+                desc={t("profile.notif_sms_desc")}
+                checked={sms}
+                onChange={(v) => {
+                  setNotifSms(v);
+                  patchNotif("notificationSms", v);
+                }}
+              />
+              <ToggleRow
+                icon={Mail}
+                label={t("profile.notif_email")}
+                desc={t("profile.notif_email_desc")}
+                checked={email}
+                onChange={(v) => {
+                  setNotifEmail(v);
+                  patchNotif("notificationEmail", v);
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ── Documents ──────────────────────────────────────────── */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <SectionLabel>{t("docs.childs_documents", { name: STUDENT_FIRST_NAME })}</SectionLabel>
+            <button
+              onClick={() => setUploadOpen(true)}
+              className="flex items-center gap-1.5 bg-primary text-primary-foreground text-xs font-semibold px-3 py-2 rounded-xl hover:opacity-90 active:scale-[0.98] transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {t("billing.upload_doc_btn")}
+            </button>
+          </div>
+
+          {docsLoading ? (
+            <div className="space-y-3">
+              {[...Array(2)].map((_, i) => (
+                <div key={i} className={`${card} h-20 animate-pulse`} />
+              ))}
+            </div>
+          ) : activeDocs.length > 0 ? (
+            <div className="space-y-3">
+              {activeDocs.map((doc: any) => {
+                const status = docStatus(doc.expirationDate);
+                return (
+                  <div key={doc.id} className={card}>
+                    <div className="flex items-start gap-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${status === "expiring_soon" ? "bg-amber-50" : "bg-primary/10"}`}>
+                        <FileText className={`w-5 h-5 ${status === "expiring_soon" ? "text-amber-600" : "text-primary"}`} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-foreground truncate">{doc.documentType}</div>
+                            <div className="text-xs text-muted-foreground mt-0.5 truncate">{doc.fileName}</div>
+                          </div>
+                          <StatusBadge status={status} />
+                        </div>
+                        <div className="mt-2 text-xs text-muted-foreground">
+                          {t("common.uploaded", { date: fmtDate(doc.uploadDate) })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 py-10">
+              <EmptyState type="documents" message={t("docs.no_documents")} />
+              <button
+                onClick={() => setUploadOpen(true)}
+                className="flex items-center gap-2 border border-dashed border-primary/40 text-primary text-sm font-medium px-4 py-3 rounded-2xl hover:bg-primary/5 transition-colors"
+              >
+                <Upload className="w-4 h-4" />
+                {t("billing.upload_doc_btn")}
+              </button>
+            </div>
+          )}
+        </div>
+
+      </div>
+
+      <UploadDocumentSheet open={uploadOpen} onClose={() => setUploadOpen(false)} />
+    </div>
+  );
+}
+
+/* ── Upload Document Sheet ───────────────────────────────────────── */
+
+const DOC_TYPES = [
+  { key: "immunization",  icon: Syringe,       labelKey: "billing.upload_type_immunization" },
+  { key: "emergency",     icon: Phone,          labelKey: "billing.upload_type_emergency" },
+  { key: "physical",      icon: Stethoscope,    labelKey: "billing.upload_type_physical" },
+  { key: "enrollment",    icon: ClipboardList,  labelKey: "billing.upload_type_enrollment" },
+  { key: "photo_release", icon: Camera,         labelKey: "billing.upload_type_photo_release" },
+  { key: "other",         icon: FileText,       labelKey: "billing.upload_type_other" },
+] as const;
+
+type DocTypeKey = typeof DOC_TYPES[number]["key"];
+
+const DOC_TYPE_LABELS: Record<DocTypeKey, string> = {
+  immunization:  "Immunization Record",
+  emergency:     "Emergency Contact",
+  physical:      "Physical Exam",
+  enrollment:    "Enrollment Agreement",
+  photo_release: "Photo Release",
+  other:         "Other",
+};
+
+function UploadDocumentSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const [docType, setDocType] = useState<DocTypeKey | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<{ type?: string; name?: string }>({});
+
+  const reset = () => {
+    setDocType(null);
+    setFileName("");
+    setErrors({});
+    setSubmitting(false);
+  };
+
+  const handleClose = () => { reset(); onClose(); };
+
+  const handleSubmit = async () => {
+    const errs: { type?: string; name?: string } = {};
+    if (!docType) errs.type = t("billing.upload_err_type");
+    if (!fileName.trim()) errs.name = t("billing.upload_err_name");
+    if (Object.keys(errs).length) { setErrors(errs); return; }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/students/${STUDENT_ID}/documents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadedById: PARENT_ID,
+          uploadedByType: "parent",
+          fileName: fileName.trim(),
+          fileUrl: null,
+          documentType: DOC_TYPE_LABELS[docType!],
+          expirationDate: null,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents", "student", STUDENT_ID] });
+      toast({ title: t("billing.upload_success") });
+      handleClose();
+    } catch {
+      toast({ title: t("billing.upload_failed"), variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(o) => { if (!o) handleClose(); }}
+      title={t("billing.upload_doc_title")}
+      description={t("billing.upload_doc_desc", { name: STUDENT_FIRST_NAME })}
+    >
+      <div className="space-y-5 pt-1">
+        <div>
+          <p className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("billing.upload_type_label")}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {DOC_TYPES.map(({ key, icon: Icon, labelKey }) => {
+              const active = docType === key;
+              return (
+                <button
+                  key={key}
+                  onClick={() => { setDocType(key); setErrors((e) => ({ ...e, type: undefined })); }}
+                  className={`flex items-center gap-2.5 px-3 py-3 rounded-2xl border text-left transition-colors ${
+                    active
+                      ? "bg-primary/10 border-primary text-primary"
+                      : "bg-card border-card-border text-foreground hover:bg-muted"
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                  <span className="text-xs font-medium leading-tight">{t(labelKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {errors.type && <p className="text-xs text-destructive mt-1.5">{errors.type}</p>}
+        </div>
+
+        <div>
+          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
+            {t("billing.upload_filename_label")}
+          </label>
+          <input
+            type="text"
+            value={fileName}
+            onChange={(e) => { setFileName(e.target.value); setErrors((ev) => ({ ...ev, name: undefined })); }}
+            placeholder={t("billing.upload_filename_placeholder")}
+            className={`w-full bg-muted rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/40 border ${errors.name ? "border-destructive" : "border-transparent"}`}
+          />
+          {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
+        </div>
+
+        <button
+          onClick={handleSubmit}
+          disabled={submitting}
+          className="w-full bg-primary text-primary-foreground rounded-2xl py-3.5 text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
+        >
+          {submitting ? t("billing.upload_submitting") : t("billing.upload_submit")}
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}

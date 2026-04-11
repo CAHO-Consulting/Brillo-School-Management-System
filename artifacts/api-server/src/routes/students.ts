@@ -195,6 +195,28 @@ router.get("/parents", async (_req, res): Promise<void> => {
   })));
 });
 
+router.patch("/parents/:parentId/notifications", async (req, res): Promise<void> => {
+  const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
+  if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }
+
+  const { notificationPush, notificationSms, notificationEmail } = req.body;
+  const updates: Record<string, boolean> = {};
+  if (typeof notificationPush === "boolean") updates.notificationPush = notificationPush;
+  if (typeof notificationSms === "boolean") updates.notificationSms = notificationSms;
+  if (typeof notificationEmail === "boolean") updates.notificationEmail = notificationEmail;
+
+  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "No valid fields" }); return; }
+
+  const [updated] = await db.update(parentsTable).set(updates).where(eq(parentsTable.id, parentId)).returning();
+  if (!updated) { res.status(404).json({ error: "Parent not found" }); return; }
+
+  res.json({
+    notificationPush: updated.notificationPush,
+    notificationSms: updated.notificationSms,
+    notificationEmail: updated.notificationEmail,
+  });
+});
+
 router.get("/parents/:parentId/students", async (req, res): Promise<void> => {
   const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
   if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }

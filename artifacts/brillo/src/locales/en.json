@@ -324,5 +324,25 @@
   "absence.toast_logged": "Absence logged",
   "absence.toast_failed": "Failed to log absence",
   "absence.logged_label": "Absence logged",
-  "absence.logged_reason": "Reason: {reason}"
+  "absence.logged_reason": "Reason: {reason}",
+
+  "profile.child_info": "Child Info",
+  "profile.classroom": "Classroom",
+  "profile.enrolled": "Enrolled",
+  "profile.age_years": "{years} yr",
+  "profile.age_months": "{months} mo",
+  "profile.age_years_months": "{years} yr {months} mo",
+  "profile.linked_parents": "Parents & Guardians",
+  "profile.me_badge": "Me",
+  "profile.authorized_pickups": "Authorized Pickups",
+  "profile.no_pickups": "No authorized pickups added",
+  "profile.my_notifications": "My Notifications",
+  "profile.notif_push": "Push Notifications",
+  "profile.notif_push_desc": "App alerts for activity & messages",
+  "profile.notif_sms": "Text Messages (SMS)",
+  "profile.notif_sms_desc": "Texts for urgent school updates",
+  "profile.notif_email": "Email",
+  "profile.notif_email_desc": "Weekly summaries and invoices",
+  "profile.notif_saved": "Notification preferences saved",
+  "profile.notif_failed": "Failed to save preferences"
 }

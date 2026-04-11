@@ -13,7 +13,7 @@ import ParentFeed from "@/pages/parent/Feed";
 import ParentActivity from "@/pages/parent/Activity";
 import ParentMessages from "@/pages/parent/Messages";
 import ParentBilling from "@/pages/parent/Billing";
-import ParentDocuments from "@/pages/parent/Documents";
+import ParentProfile from "@/pages/parent/Profile";
 
 import TeacherAttendance from "@/pages/teacher/Attendance";
 import InfantLogs from "@/pages/teacher/InfantLogs";
@@ -49,7 +49,7 @@ function AppRoutes() {
           <Route path="/" component={ParentFeed} />
           <Route path="/activity" component={ParentActivity} />
           <Route path="/billing" component={ParentBilling} />
-          <Route path="/profile" component={ParentDocuments} />
+          <Route path="/profile" component={ParentProfile} />
           <Route component={NotFound} />
         </Switch>
       );

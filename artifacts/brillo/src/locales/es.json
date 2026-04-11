@@ -324,5 +324,25 @@
   "absence.toast_logged": "Ausencia registrada",
   "absence.toast_failed": "Error al registrar ausencia",
   "absence.logged_label": "Ausencia registrada",
-  "absence.logged_reason": "Motivo: {reason}"
+  "absence.logged_reason": "Motivo: {reason}",
+
+  "profile.child_info": "Información del Niño/a",
+  "profile.classroom": "Salón",
+  "profile.enrolled": "Inscrito/a desde",
+  "profile.age_years": "{years} a",
+  "profile.age_months": "{months} m",
+  "profile.age_years_months": "{years} a {months} m",
+  "profile.linked_parents": "Padres y Tutores",
+  "profile.me_badge": "Yo",
+  "profile.authorized_pickups": "Autorizados para Recoger",
+  "profile.no_pickups": "No hay personas autorizadas",
+  "profile.my_notifications": "Mis Notificaciones",
+  "profile.notif_push": "Notificaciones Push",
+  "profile.notif_push_desc": "Alertas de actividad y mensajes",
+  "profile.notif_sms": "Mensajes de Texto (SMS)",
+  "profile.notif_sms_desc": "Textos para avisos urgentes",
+  "profile.notif_email": "Correo Electrónico",
+  "profile.notif_email_desc": "Resúmenes semanales y facturas",
+  "profile.notif_saved": "Preferencias de notificación guardadas",
+  "profile.notif_failed": "Error al guardar preferencias"
 }
