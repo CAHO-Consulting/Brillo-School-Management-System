@@ -79,49 +79,49 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 36 50% 97%;
-  --foreground: 22 52% 12%;
-  --border: 36 30% 88%;
-  --card: 36 40% 99%;
-  --card-foreground: 22 52% 12%;
-  --card-border: 36 30% 88%;
+  --background: 33 55% 96%;
+  --foreground: 20 55% 12%;
+  --border: 30 28% 86%;
+  --card: 35 50% 98%;
+  --card-foreground: 20 55% 12%;
+  --card-border: 30 28% 86%;
   
-  --sidebar: 36 40% 99%;
-  --sidebar-foreground: 22 52% 12%;
-  --sidebar-border: 36 30% 88%;
-  --sidebar-primary: 19 44% 56%;
+  --sidebar: 35 50% 98%;
+  --sidebar-foreground: 20 55% 12%;
+  --sidebar-border: 30 28% 86%;
+  --sidebar-primary: 18 62% 52%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 36 30% 92%;
-  --sidebar-accent-foreground: 22 52% 12%;
-  --sidebar-ring: 19 44% 56%;
+  --sidebar-accent: 33 35% 91%;
+  --sidebar-accent-foreground: 20 55% 12%;
+  --sidebar-ring: 18 62% 52%;
 
-  --popover: 36 40% 99%;
-  --popover-foreground: 22 52% 12%;
-  --popover-border: 36 30% 88%;
+  --popover: 35 50% 98%;
+  --popover-foreground: 20 55% 12%;
+  --popover-border: 30 28% 86%;
 
-  --primary: 19 44% 56%;
+  --primary: 18 62% 52%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 131 15% 55%;
+  --secondary: 145 32% 48%;
   --secondary-foreground: 0 0% 100%;
 
-  --muted: 36 30% 94%;
-  --muted-foreground: 22 20% 45%;
+  --muted: 33 28% 93%;
+  --muted-foreground: 20 18% 42%;
 
-  --accent: 36 30% 92%;
-  --accent-foreground: 22 52% 12%;
+  --accent: 33 35% 91%;
+  --accent-foreground: 20 55% 12%;
 
-  --destructive: 0 72% 51%;
+  --destructive: 4 78% 52%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 36 30% 88%;
-  --ring: 19 44% 56%;
+  --input: 30 28% 86%;
+  --ring: 18 62% 52%;
 
-  --chart-1: 19 44% 56%;
-  --chart-2: 131 15% 55%;
-  --chart-3: 36 50% 70%;
-  --chart-4: 22 52% 40%;
-  --chart-5: 0 72% 60%;
+  --chart-1: 18 62% 52%;
+  --chart-2: 145 32% 48%;
+  --chart-3: 38 65% 62%;
+  --chart-4: 20 55% 35%;
+  --chart-5: 4 78% 58%;
 
   --app-font-sans: 'DM Sans', sans-serif;
   --app-font-serif: 'Fraunces', serif;
@@ -156,49 +156,49 @@
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
 
-  --background: 22 52% 12%;
-  --foreground: 36 50% 97%;
-  --border: 22 30% 20%;
-  --card: 22 45% 15%;
-  --card-foreground: 36 50% 97%;
-  --card-border: 22 30% 20%;
+  --background: 20 55% 12%;
+  --foreground: 33 55% 96%;
+  --border: 20 28% 20%;
+  --card: 20 45% 15%;
+  --card-foreground: 33 55% 96%;
+  --card-border: 20 28% 20%;
   
-  --sidebar: 22 45% 15%;
-  --sidebar-foreground: 36 50% 97%;
-  --sidebar-border: 22 30% 20%;
-  --sidebar-primary: 19 44% 56%;
+  --sidebar: 20 45% 15%;
+  --sidebar-foreground: 33 55% 96%;
+  --sidebar-border: 20 28% 20%;
+  --sidebar-primary: 18 62% 52%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 22 30% 25%;
-  --sidebar-accent-foreground: 36 50% 97%;
-  --sidebar-ring: 19 44% 56%;
+  --sidebar-accent: 20 28% 25%;
+  --sidebar-accent-foreground: 33 55% 96%;
+  --sidebar-ring: 18 62% 52%;
 
-  --popover: 22 45% 15%;
-  --popover-foreground: 36 50% 97%;
-  --popover-border: 22 30% 20%;
+  --popover: 20 45% 15%;
+  --popover-foreground: 33 55% 96%;
+  --popover-border: 20 28% 20%;
 
-  --primary: 19 44% 56%;
+  --primary: 18 62% 52%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 131 15% 55%;
+  --secondary: 145 32% 48%;
   --secondary-foreground: 0 0% 100%;
 
-  --muted: 22 30% 20%;
-  --muted-foreground: 36 20% 70%;
+  --muted: 20 28% 20%;
+  --muted-foreground: 33 20% 70%;
 
-  --accent: 22 30% 25%;
-  --accent-foreground: 36 50% 97%;
+  --accent: 20 28% 25%;
+  --accent-foreground: 33 55% 96%;
 
-  --destructive: 0 72% 51%;
+  --destructive: 4 78% 52%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 22 30% 20%;
-  --ring: 19 44% 56%;
+  --input: 20 28% 20%;
+  --ring: 18 62% 52%;
 
-  --chart-1: 19 44% 56%;
-  --chart-2: 131 15% 55%;
-  --chart-3: 36 50% 70%;
-  --chart-4: 22 52% 40%;
-  --chart-5: 0 72% 60%;
+  --chart-1: 18 62% 52%;
+  --chart-2: 145 32% 48%;
+  --chart-3: 38 65% 62%;
+  --chart-4: 20 55% 35%;
+  --chart-5: 4 78% 58%;
 }
 
 @layer base {
