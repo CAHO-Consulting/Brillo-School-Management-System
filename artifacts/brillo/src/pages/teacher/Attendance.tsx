@@ -4,7 +4,7 @@ import { fmtTimestamp } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "@/hooks/use-toast";
-import { CheckCircle, XCircle, UserCheck, Search } from "lucide-react";
+import { CheckCircle, XCircle, UserCheck, Search, LogIn, LogOut } from "lucide-react";
 import { useRole } from "@/lib/role";
 import { useI18n } from "@/lib/i18n";
 
@@ -20,6 +20,12 @@ const STAFF_IDS: Record<string, number> = {
 
 const today = new Date().toISOString().slice(0, 10);
 
+function msToHours(ms: number): string {
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return `${h}h ${m.toString().padStart(2, "0")}m`;
+}
+
 export default function TeacherAttendance() {
   const { role } = useRole();
   const { t } = useI18n();
@@ -28,6 +34,47 @@ export default function TeacherAttendance() {
   const [search, setSearch] = useState("");
   const qc = useQueryClient();
 
+  /* ── Clock data ──────────────────────────────────────────────── */
+  const { data: clockRecords } = useQuery({
+    queryKey: ["/api/staff/clock-records", staffId, today],
+    queryFn: async () => {
+      const res = await fetch(`/api/staff/${staffId}/clock-records?startDate=${today}&endDate=${today}`);
+      return res.json() as Promise<any[]>;
+    },
+    refetchInterval: 30000,
+  });
+
+  const clockIn = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/staff/${staffId}/clock-in`, { method: "POST" });
+      if (!res.ok) throw new Error("Clock-in failed");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/staff/clock-records", staffId, today] });
+      toast({ title: t("clock.toast_clocked_in") });
+    },
+    onError: () => toast({ title: t("clock.toast_clockin_failed"), variant: "destructive" }),
+  });
+
+  const clockOutMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/staff/${staffId}/clock-out`, { method: "POST" });
+      if (!res.ok) throw new Error("Clock-out failed");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/staff/clock-records", staffId, today] });
+      toast({ title: t("clock.toast_clocked_out") });
+    },
+    onError: () => toast({ title: t("clock.toast_clockout_failed"), variant: "destructive" }),
+  });
+
+  const activeRecord = clockRecords?.find((r: any) => r.clockIn && !r.clockOut);
+  const isClockedIn = !!activeRecord;
+  const elapsedMs = activeRecord?.clockIn
+    ? new Date().getTime() - new Date(activeRecord.clockIn).getTime()
+    : 0;
+
+  /* ── Attendance data ─────────────────────────────────────────── */
   const { data: records, isLoading } = useQuery({
     queryKey: ["/api/attendance/classroom", classroomId, today],
     queryFn: async () => {
@@ -74,28 +121,78 @@ export default function TeacherAttendance() {
   );
 
   const checkedIn = filtered.filter((r: any) => r.checkInTime && !r.checkOutTime);
-  const notYet = filtered.filter((r: any) => !r.checkInTime);
-  const checkedOut = filtered.filter((r: any) => r.checkOutTime);
+  const notYet    = filtered.filter((r: any) => !r.checkInTime);
+  const departed  = filtered.filter((r: any) => r.checkOutTime);
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl">
-        <div className="grid grid-cols-3 gap-2 md:gap-3 mb-4">
-          <StatPill label={t("attendance.present")} value={checkedIn.length} color="bg-secondary/15 text-secondary" />
-          <StatPill label={t("attendance.not_arrived")} value={notYet.length} color="bg-amber-100 text-amber-700" />
-          <StatPill label={t("attendance.departed")} value={checkedOut.length} color="bg-muted text-muted-foreground" />
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl space-y-4">
+
+        {/* ── Clock strip ─────────────────────────────────────────── */}
+        <div className={`rounded-2xl px-4 py-3 flex items-center gap-4 ${isClockedIn ? "bg-secondary/15" : "bg-muted"}`}>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-0.5">
+              <div className={`w-2 h-2 rounded-full shrink-0 ${isClockedIn ? "bg-secondary animate-pulse" : "bg-muted-foreground/40"}`} />
+              <span className={`text-[10px] font-bold uppercase tracking-widest ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}>
+                {t("my_room.your_shift")}
+              </span>
+            </div>
+            <div
+              className={`text-2xl font-bold leading-none ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}
+              style={{ fontFamily: "Fraunces, serif" }}
+            >
+              {isClockedIn ? msToHours(elapsedMs) : "—"}
+            </div>
+            {isClockedIn && activeRecord?.clockIn && (
+              <div className="text-xs text-secondary/80 mt-1">
+                {t("clock.clocked_in_at", { time: fmtTimestamp(activeRecord.clockIn) })}
+              </div>
+            )}
+            {!isClockedIn && (
+              <div className="text-xs text-muted-foreground mt-1">{t("clock.not_clocked_in")}</div>
+            )}
+          </div>
+
+          {!isClockedIn ? (
+            <button
+              onClick={() => clockIn.mutate()}
+              disabled={clockIn.isPending}
+              className="flex items-center gap-2 px-4 py-2.5 bg-secondary text-secondary-foreground rounded-xl font-semibold text-sm disabled:opacity-50 shrink-0"
+            >
+              <LogIn className="w-4 h-4" />
+              {t("clock.btn_clock_in")}
+            </button>
+          ) : (
+            <button
+              onClick={() => clockOutMutation.mutate()}
+              disabled={clockOutMutation.isPending}
+              className="flex items-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-xl font-semibold text-sm disabled:opacity-50 shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+              {t("clock.btn_clock_out")}
+            </button>
+          )}
         </div>
 
-        <div className="relative mb-4">
+        {/* ── Stat pills ──────────────────────────────────────────── */}
+        <div className="grid grid-cols-3 gap-2 md:gap-3">
+          <StatPill label={t("attendance.present")}     value={checkedIn.length} color="bg-secondary/15 text-secondary" />
+          <StatPill label={t("attendance.not_arrived")} value={notYet.length}    color="bg-amber-100 text-amber-700" />
+          <StatPill label={t("attendance.departed")}    value={departed.length}  color="bg-muted text-muted-foreground" />
+        </div>
+
+        {/* ── Search ──────────────────────────────────────────────── */}
+        <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("attendance.search") || "Search students..."}
+            placeholder={t("attendance.search")}
             className="w-full bg-muted border border-border rounded-2xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
 
+        {/* ── Student cards ────────────────────────────────────────── */}
         {isLoading ? (
           <div className="space-y-3">
             {[...Array(4)].map((_, i) => (
@@ -116,10 +213,13 @@ export default function TeacherAttendance() {
             ))}
           </div>
         )}
+
       </div>
     </div>
   );
 }
+
+/* ── Sub-components ───────────────────────────────────────────────── */
 
 function StatPill({ label, value, color }: { label: string; value: number; color: string }) {
   return (
@@ -141,7 +241,7 @@ function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }
       <div className="flex items-center gap-3">
         <Avatar firstName={record.firstName} lastName={record.lastName} colorIndex={colorIndex} />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-semibold text-foreground">{record.firstName} {record.lastName}</span>
             <StatusBadge status={status} />
           </div>
@@ -155,7 +255,7 @@ function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }
             {!record.checkInTime && <span>{t("attendance.not_yet_arrived")}</span>}
           </div>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 shrink-0">
           {!record.checkInTime && (
             <button
               onClick={onCheckIn}
