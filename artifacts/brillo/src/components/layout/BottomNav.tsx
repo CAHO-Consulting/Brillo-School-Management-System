@@ -2,7 +2,7 @@ import { useRole } from "@/lib/role";
 import { Link, useLocation } from "wouter";
 import {
   Home, Activity, CreditCard, User, Users, ClipboardList,
-  BookOpen, Clock, BarChart2, Settings, Baby
+  BookOpen, Clock, BarChart2, Settings, Baby, MessageCircle, FileText
 } from "lucide-react";
 
 type NavItem = { label: string; path: string; icon: React.ReactNode };
