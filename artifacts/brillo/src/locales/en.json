@@ -119,6 +119,16 @@
   "billing.invoice_count_one": "1 invoice",
   "billing.invoice_count_many": "{count} invoices",
 
+  "billing.plan_summary": "Your Billing Plan",
+  "billing.plan_label": "Plan",
+  "billing.plan_rate": "Monthly Amount",
+  "billing.plan_next_due": "Next Due",
+  "billing.plan_cycle_monthly": "/mo",
+  "billing.plan_cycle_weekly": "/wk",
+  "billing.plan_cycle_annually": "/yr",
+  "billing.plan_none": "No plan assigned",
+  "billing.plan_overdue_badge": "Overdue",
+
   "docs.title": "Documents",
   "docs.childs_documents": "{name}'s Documents",
   "docs.no_documents": "No documents on file",

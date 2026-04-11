@@ -119,6 +119,16 @@
   "billing.invoice_count_one": "1 factura",
   "billing.invoice_count_many": "{count} facturas",
 
+  "billing.plan_summary": "Tu Plan de Facturación",
+  "billing.plan_label": "Plan",
+  "billing.plan_rate": "Monto Mensual",
+  "billing.plan_next_due": "Próximo Vencimiento",
+  "billing.plan_cycle_monthly": "/mes",
+  "billing.plan_cycle_weekly": "/sem",
+  "billing.plan_cycle_annually": "/año",
+  "billing.plan_none": "Sin plan asignado",
+  "billing.plan_overdue_badge": "Vencido",
+
   "docs.title": "Documentos",
   "docs.childs_documents": "Documentos de {name}",
   "docs.no_documents": "Sin documentos registrados",

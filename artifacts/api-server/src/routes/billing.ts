@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, billingPlansTable, feePlansTable, invoicesTable, invoiceLineItemsTable, studentsTable, studentParentsTable } from "@workspace/db";
+import { db, billingPlansTable, feePlansTable, invoicesTable, invoiceLineItemsTable, studentsTable, studentParentsTable, studentBillingPlansTable } from "@workspace/db";
 import { eq, and, sql, or } from "drizzle-orm";
 import { CreateBillingPlanBody, CreateFeePlanBody, CreateInvoiceBody, UpdateInvoiceBody } from "@workspace/api-zod";
 
@@ -173,6 +173,58 @@ router.post("/invoices", async (req, res): Promise<void> => {
     totalCents: invoice.totalCents,
     paymentReference: invoice.paymentReference ?? null,
   });
+});
+
+// Billing plan summary for a parent — one entry per child
+router.get("/parents/:parentId/billing-summary", async (req, res): Promise<void> => {
+  const parentId = parseInt(req.params.parentId, 10);
+  if (isNaN(parentId)) { res.status(400).json({ error: "Invalid parentId" }); return; }
+
+  const studentLinks = await db.select({ studentId: studentParentsTable.studentId })
+    .from(studentParentsTable)
+    .where(eq(studentParentsTable.parentId, parentId));
+
+  if (studentLinks.length === 0) { res.json([]); return; }
+
+  const results = await Promise.all(studentLinks.map(async ({ studentId }) => {
+    const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, studentId));
+    if (!student) return null;
+
+    // Latest assigned billing plan
+    const [planLink] = await db.select({ plan: billingPlansTable })
+      .from(studentBillingPlansTable)
+      .innerJoin(billingPlansTable, eq(studentBillingPlansTable.billingPlanId, billingPlansTable.id))
+      .where(eq(studentBillingPlansTable.studentId, studentId))
+      .orderBy(sql`${studentBillingPlansTable.assignedDate} DESC`)
+      .limit(1);
+
+    // Next upcoming invoice (due or overdue, earliest due date)
+    const upcoming = await db.select().from(invoicesTable)
+      .where(and(
+        eq(invoicesTable.studentId, studentId),
+        or(eq(invoicesTable.status, "due"), eq(invoicesTable.status, "overdue"))
+      ))
+      .orderBy(sql`${invoicesTable.dueDate} ASC`)
+      .limit(1);
+
+    const nextInvoice = upcoming[0] ?? null;
+
+    return {
+      studentId: student.id,
+      studentName: `${student.firstName} ${student.lastName}`,
+      plan: planLink?.plan ? {
+        id: planLink.plan.id,
+        name: planLink.plan.name,
+        rateCents: planLink.plan.rateCents,
+        cycle: planLink.plan.cycle,
+      } : null,
+      nextDueDate: nextInvoice?.dueDate ?? null,
+      nextDueCents: nextInvoice?.totalCents ?? null,
+      nextDueStatus: nextInvoice?.status ?? null,
+    };
+  }));
+
+  res.json(results.filter(Boolean));
 });
 
 router.patch("/invoices/:id", async (req, res): Promise<void> => {
