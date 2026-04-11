@@ -15,6 +15,32 @@ function getDocumentStatus(expirationDate: string | null): "valid" | "expiring_s
   return "valid";
 }
 
+// GET /api/documents?studentId=N  — convenience alias used by the parent view
+router.get("/documents", async (req, res): Promise<void> => {
+  const studentId = req.query.studentId ? Number(req.query.studentId) : undefined;
+  if (!studentId || isNaN(studentId)) {
+    res.status(400).json({ error: "studentId query param required" });
+    return;
+  }
+
+  const docs = await db.select().from(documentsTable)
+    .where(eq(documentsTable.studentId, studentId))
+    .orderBy(sql`${documentsTable.createdAt} DESC`);
+
+  res.json(docs.map(d => ({
+    id: d.id,
+    studentId: d.studentId,
+    uploadedById: d.uploadedById,
+    uploadedByType: d.uploadedByType,
+    fileName: d.fileName,
+    fileUrl: d.fileUrl ?? null,
+    documentType: d.documentType,
+    uploadDate: d.uploadDate,
+    expirationDate: d.expirationDate ?? null,
+    status: getDocumentStatus(d.expirationDate),
+  })));
+});
+
 router.get("/students/:id/documents", async (req, res): Promise<void> => {
   const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }

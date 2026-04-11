@@ -1,13 +1,20 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtCurrency, fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { BottomSheet } from "@/components/BottomSheet";
-import { ChevronRight, CreditCard, CalendarDays, AlertCircle, Receipt, Landmark, BookOpen, Tag, Copy, Check } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
+import {
+  ChevronRight, CreditCard, CalendarDays, AlertCircle,
+  Receipt, BookOpen, Tag, Landmark, Copy, Check,
+  Upload, FileText, Syringe, Phone, Stethoscope, ClipboardList, Camera,
+} from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 
 const PARENT_ID = 1;
+const STUDENT_ID = 1;
+const STUDENT_FIRST_NAME = "Luna";
 
 type Invoice = {
   id: number;
@@ -41,6 +48,7 @@ type PlanSummary = {
 export default function ParentBilling() {
   const { t } = useI18n();
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const { data: invoices, isLoading: invoicesLoading } = useQuery({
     queryKey: ["/api/invoices", "parent", PARENT_ID],
@@ -101,12 +109,26 @@ export default function ParentBilling() {
         ) : (
           <EmptyState type="invoices" message={t("billing.no_invoices")} />
         )}
+
+        {/* Upload Document CTA */}
+        <button
+          onClick={() => setUploadOpen(true)}
+          className="w-full flex items-center gap-3 bg-card border border-dashed border-primary/40 rounded-2xl px-4 py-4 hover:bg-primary/5 active:scale-[0.99] transition-all group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
+            <Upload className="w-5 h-5 text-primary" />
+          </div>
+          <div className="text-left">
+            <p className="text-sm font-semibold text-primary">{t("billing.upload_doc_btn")}</p>
+            <p className="text-xs text-muted-foreground">{t("billing.upload_doc_desc", { name: STUDENT_FIRST_NAME })}</p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-primary/50 ml-auto shrink-0" />
+        </button>
+
       </div>
 
-      <InvoiceDetailSheet
-        invoice={selectedInvoice}
-        onClose={() => setSelectedInvoice(null)}
-      />
+      <InvoiceDetailSheet invoice={selectedInvoice} onClose={() => setSelectedInvoice(null)} />
+      <UploadDocumentSheet open={uploadOpen} onClose={() => setUploadOpen(false)} />
     </div>
   );
 }
@@ -131,9 +153,7 @@ function PlanSummaryCard({ summaries, isLoading }: { summaries: PlanSummary[]; i
     <div className="bg-card border border-card-border rounded-2xl overflow-hidden shadow-xs">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3 border-b border-card-border">
         <CreditCard className="w-4 h-4 text-primary" />
-        <span className="text-xs font-bold text-primary uppercase tracking-wider">
-          {t("billing.plan_summary")}
-        </span>
+        <span className="text-xs font-bold text-primary uppercase tracking-wider">{t("billing.plan_summary")}</span>
       </div>
       {summaries.length === 0 ? (
         <p className="px-4 py-4 text-sm text-muted-foreground">{t("billing.plan_none")}</p>
@@ -143,9 +163,7 @@ function PlanSummaryCard({ summaries, isLoading }: { summaries: PlanSummary[]; i
             <div key={s.studentId} className="px-4 py-3 flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground truncate">{s.studentName}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {s.plan ? s.plan.name : t("billing.plan_none")}
-                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">{s.plan ? s.plan.name : t("billing.plan_none")}</p>
               </div>
               <div className="text-right shrink-0">
                 {s.plan && (
@@ -174,7 +192,7 @@ function PlanSummaryCard({ summaries, isLoading }: { summaries: PlanSummary[]; i
   );
 }
 
-/* ── Invoice Card (tappable) ────────────────────────────────────── */
+/* ── Invoice Card ───────────────────────────────────────────────── */
 
 function InvoiceCard({ invoice, onOpen }: { invoice: Invoice; onOpen: () => void }) {
   const { t } = useI18n();
@@ -249,20 +267,13 @@ function InvoiceDetailSheet({ invoice, onClose }: { invoice: Invoice | null; onC
     >
       {!invoice ? null : (
         <div className="space-y-5 pt-1">
-
-          {/* Status + student */}
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-foreground">{invoice.studentName}</p>
-            </div>
+            <p className="text-sm font-semibold text-foreground">{invoice.studentName}</p>
             <StatusBadge status={invoice.status} />
           </div>
 
-          {/* Line items */}
           <div>
-            <p className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
-              {t("billing.invoice_line_items")}
-            </p>
+            <p className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("billing.invoice_line_items")}</p>
             {isLoading ? (
               <div className="space-y-2">
                 <div className="h-10 bg-muted rounded-xl animate-pulse" />
@@ -279,16 +290,13 @@ function InvoiceDetailSheet({ invoice, onClose }: { invoice: Invoice | null; onC
                       <p className="text-sm text-foreground truncate">{item.description}</p>
                       <p className="text-xs text-muted-foreground">{lineTypeLabel(item.lineType)}</p>
                     </div>
-                    <p className="text-sm font-semibold text-foreground shrink-0">
-                      {fmtCurrency(item.amountCents)}
-                    </p>
+                    <p className="text-sm font-semibold text-foreground shrink-0">{fmtCurrency(item.amountCents)}</p>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Total */}
           <div className="flex items-center justify-between border-t border-card-border pt-4">
             <p className="text-sm font-bold text-foreground">{t("billing.invoice_total")}</p>
             <p className="text-xl font-bold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
@@ -296,7 +304,6 @@ function InvoiceDetailSheet({ invoice, onClose }: { invoice: Invoice | null; onC
             </p>
           </div>
 
-          {/* Due date */}
           <div className="flex items-center gap-3 bg-muted/50 rounded-2xl px-4 py-3">
             <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${invoice.status === "overdue" ? "bg-destructive/10" : "bg-primary/10"}`}>
               <CalendarDays className={`w-4 h-4 ${invoice.status === "overdue" ? "text-destructive" : "text-primary"}`} />
@@ -309,14 +316,11 @@ function InvoiceDetailSheet({ invoice, onClose }: { invoice: Invoice | null; onC
             </div>
           </div>
 
-          {/* Payment reference */}
           {invoice.paymentReference && (
             <div>
-              <p className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
-                {t("billing.invoice_payment_ref")}
-              </p>
+              <p className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("billing.invoice_payment_ref")}</p>
               <div className="flex items-center gap-3 bg-muted/50 rounded-2xl px-4 py-3">
-                <div className="w-8 h-8 rounded-full bg-sage/10 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-secondary/10 flex items-center justify-center shrink-0">
                   <Landmark className="w-4 h-4 text-secondary" />
                 </div>
                 <p className="flex-1 text-sm text-foreground">{invoice.paymentReference}</p>
@@ -331,9 +335,161 @@ function InvoiceDetailSheet({ invoice, onClose }: { invoice: Invoice | null; onC
               </div>
             </div>
           )}
-
         </div>
       )}
+    </BottomSheet>
+  );
+}
+
+/* ── Upload Document Sheet ──────────────────────────────────────── */
+
+const DOC_TYPES = [
+  { key: "immunization", icon: Syringe, labelKey: "billing.upload_type_immunization" },
+  { key: "emergency", icon: Phone, labelKey: "billing.upload_type_emergency" },
+  { key: "physical", icon: Stethoscope, labelKey: "billing.upload_type_physical" },
+  { key: "enrollment", icon: ClipboardList, labelKey: "billing.upload_type_enrollment" },
+  { key: "photo_release", icon: Camera, labelKey: "billing.upload_type_photo_release" },
+  { key: "other", icon: FileText, labelKey: "billing.upload_type_other" },
+] as const;
+
+type DocTypeKey = typeof DOC_TYPES[number]["key"];
+
+const DOC_TYPE_LABELS: Record<DocTypeKey, string> = {
+  immunization: "Immunization Record",
+  emergency: "Emergency Contact",
+  physical: "Physical Exam",
+  enrollment: "Enrollment Agreement",
+  photo_release: "Photo Release",
+  other: "Other",
+};
+
+function UploadDocumentSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const [docType, setDocType] = useState<DocTypeKey | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [expiryDate, setExpiryDate] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<{ type?: string; name?: string }>({});
+
+  const reset = () => {
+    setDocType(null);
+    setFileName("");
+    setExpiryDate("");
+    setErrors({});
+    setSubmitting(false);
+  };
+
+  const handleClose = () => {
+    reset();
+    onClose();
+  };
+
+  const handleSubmit = async () => {
+    const errs: { type?: string; name?: string } = {};
+    if (!docType) errs.type = t("billing.upload_err_type");
+    if (!fileName.trim()) errs.name = t("billing.upload_err_name");
+    if (Object.keys(errs).length) { setErrors(errs); return; }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/students/${STUDENT_ID}/documents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadedById: PARENT_ID,
+          uploadedByType: "parent",
+          fileName: fileName.trim(),
+          fileUrl: null,
+          documentType: DOC_TYPE_LABELS[docType!],
+          expirationDate: expiryDate || null,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Upload failed");
+
+      await queryClient.invalidateQueries({ queryKey: ["/api/documents", "student", STUDENT_ID] });
+      toast({ title: t("billing.upload_success") });
+      handleClose();
+    } catch {
+      toast({ title: t("billing.upload_failed"), variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(o) => { if (!o) handleClose(); }}
+      title={t("billing.upload_doc_title")}
+      description={t("billing.upload_doc_desc", { name: STUDENT_FIRST_NAME })}
+    >
+      <div className="space-y-5 pt-1">
+
+        {/* Document type grid */}
+        <div>
+          <p className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("billing.upload_type_label")}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {DOC_TYPES.map(({ key, icon: Icon, labelKey }) => {
+              const active = docType === key;
+              return (
+                <button
+                  key={key}
+                  onClick={() => { setDocType(key); setErrors((e) => ({ ...e, type: undefined })); }}
+                  className={`flex items-center gap-2.5 px-3 py-3 rounded-2xl border text-left transition-colors ${
+                    active
+                      ? "bg-primary/10 border-primary text-primary"
+                      : "bg-card border-card-border text-foreground hover:bg-muted"
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                  <span className="text-xs font-medium leading-tight">{t(labelKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {errors.type && <p className="text-xs text-destructive mt-1.5">{errors.type}</p>}
+        </div>
+
+        {/* File name */}
+        <div>
+          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
+            {t("billing.upload_filename_label")}
+          </label>
+          <input
+            type="text"
+            value={fileName}
+            onChange={(e) => { setFileName(e.target.value); setErrors((ev) => ({ ...ev, name: undefined })); }}
+            placeholder={t("billing.upload_filename_placeholder")}
+            className={`w-full bg-muted rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/40 border ${errors.name ? "border-destructive" : "border-transparent"}`}
+          />
+          {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
+        </div>
+
+        {/* Expiry date */}
+        <div>
+          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
+            {t("billing.upload_expiry_label")}
+          </label>
+          <input
+            type="date"
+            value={expiryDate}
+            onChange={(e) => setExpiryDate(e.target.value)}
+            className="w-full bg-muted border border-transparent rounded-xl px-4 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/40"
+          />
+        </div>
+
+        {/* Submit */}
+        <button
+          onClick={handleSubmit}
+          disabled={submitting}
+          className="w-full bg-primary text-primary-foreground rounded-2xl py-3.5 text-sm font-semibold disabled:opacity-60 hover:opacity-90 transition-opacity"
+        >
+          {submitting ? t("billing.upload_submitting") : t("billing.upload_submit")}
+        </button>
+
+      </div>
     </BottomSheet>
   );
 }
