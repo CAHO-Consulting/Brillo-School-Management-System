@@ -191,7 +191,7 @@ router.get("/attendance/student/:studentId", async (req, res): Promise<void> => 
     });
     return;
   }
-  const status = att.checkOutTime ? "checked_out" : att.checkInTime ? "checked_in" : "not_here";
+  const status = att.checkOutTime ? "checked_out" : att.checkInTime ? "checked_in" : att.absenceReason ? "absent" : "not_here";
   res.json({
     studentId: att.studentId,
     date: att.date,
@@ -201,6 +201,7 @@ router.get("/attendance/student/:studentId", async (req, res): Promise<void> => 
     dropOffPerson: att.dropOffPerson ?? null,
     pickupPerson: att.pickupPerson ?? null,
     pickupAuthorized: att.pickupAuthorized ?? null,
+    absenceReason: att.absenceReason ?? null,
   });
 });
 

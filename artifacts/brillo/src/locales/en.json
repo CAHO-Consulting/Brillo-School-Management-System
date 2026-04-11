@@ -252,5 +252,23 @@
   "settings.saving": "Saving...",
   "settings.save": "Save Settings",
   "settings.toast_saved": "Settings saved",
-  "settings.toast_failed": "Failed to save settings"
+  "settings.toast_failed": "Failed to save settings",
+
+  "absence.banner_title": "Log today's absence",
+  "absence.banner_sub": "{name} isn't at school today",
+  "absence.btn_log": "Log",
+  "absence.sheet_title": "Log Absence — {name}",
+  "absence.sheet_desc": "Let the school know why {name} is absent today",
+  "absence.reason_label": "Reason",
+  "absence.reason_sick": "Sick",
+  "absence.reason_vacation": "Vacation",
+  "absence.reason_appointment": "Appointment",
+  "absence.reason_other": "Other",
+  "absence.notes": "Additional notes (optional)",
+  "absence.submit": "Log Absence",
+  "absence.submitting": "Logging...",
+  "absence.toast_logged": "Absence logged",
+  "absence.toast_failed": "Failed to log absence",
+  "absence.logged_label": "Absence logged",
+  "absence.logged_reason": "Reason: {reason}"
 }

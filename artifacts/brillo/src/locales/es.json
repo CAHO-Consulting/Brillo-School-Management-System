@@ -252,5 +252,23 @@
   "settings.saving": "Guardando...",
   "settings.save": "Guardar Configuración",
   "settings.toast_saved": "Configuración guardada",
-  "settings.toast_failed": "Error al guardar configuración"
+  "settings.toast_failed": "Error al guardar configuración",
+
+  "absence.banner_title": "Registrar ausencia de hoy",
+  "absence.banner_sub": "{name} no está en la escuela hoy",
+  "absence.btn_log": "Registrar",
+  "absence.sheet_title": "Registrar Ausencia — {name}",
+  "absence.sheet_desc": "Informe a la escuela por qué {name} está ausente hoy",
+  "absence.reason_label": "Motivo",
+  "absence.reason_sick": "Enfermo/a",
+  "absence.reason_vacation": "Vacaciones",
+  "absence.reason_appointment": "Cita",
+  "absence.reason_other": "Otro",
+  "absence.notes": "Notas adicionales (opcional)",
+  "absence.submit": "Registrar Ausencia",
+  "absence.submitting": "Registrando...",
+  "absence.toast_logged": "Ausencia registrada",
+  "absence.toast_failed": "Error al registrar ausencia",
+  "absence.logged_label": "Ausencia registrada",
+  "absence.logged_reason": "Motivo: {reason}"
 }

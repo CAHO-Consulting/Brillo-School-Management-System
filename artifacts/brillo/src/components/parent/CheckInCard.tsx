@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { LogIn, LogOut, Clock, User, CheckCircle2, ShieldCheck } from "lucide-react";
+import { LogIn, LogOut, Clock, User, CheckCircle2, ShieldCheck, CalendarOff, ClipboardList } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { BottomSheet } from "@/components/BottomSheet";
 import { toast } from "@/hooks/use-toast";
@@ -14,12 +14,13 @@ interface ChildSummary {
 }
 
 interface AttendanceRecord {
-  status: "not_here" | "checked_in" | "checked_out";
+  status: "not_here" | "checked_in" | "checked_out" | "absent";
   checkInTime: string | null;
   checkOutTime: string | null;
   dropOffPerson: string | null;
   pickupPerson: string | null;
   pickupAuthorized: boolean | null;
+  absenceReason: string | null;
 }
 
 interface StudentDetail {
@@ -36,15 +37,29 @@ function fmtTime(iso: string | null): string {
   return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
+type AbsenceReason = "sick" | "vacation" | "appointment" | "other";
+
+const ABSENCE_REASONS: AbsenceReason[] = ["sick", "vacation", "appointment", "other"];
+
+const REASON_EMOJI: Record<AbsenceReason, string> = {
+  sick: "🤒",
+  vacation: "✈️",
+  appointment: "🩺",
+  other: "📝",
+};
+
 export function CheckInCard({ child }: Props) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [dropOffOpen, setDropOffOpen] = useState(false);
   const [pickupOpen, setPickupOpen] = useState(false);
+  const [absenceOpen, setAbsenceOpen] = useState(false);
   const [dropOffPerson, setDropOffPerson] = useState("Isabella Martinez");
   const [selectedPickup, setSelectedPickup] = useState<string>("");
   const [customPickup, setCustomPickup] = useState("");
   const [pickupAuthorized, setPickupAuthorized] = useState(true);
+  const [absenceReason, setAbsenceReason] = useState<AbsenceReason | "">("");
+  const [absenceNotes, setAbsenceNotes] = useState("");
 
   const { data: att, isLoading } = useQuery<AttendanceRecord>({
     queryKey: ["/api/attendance/student", child.id],
@@ -118,6 +133,32 @@ export function CheckInCard({ child }: Props) {
     },
   });
 
+  const absenceMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/attendance/absence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: child.id,
+          reason: absenceReason,
+          notes: absenceNotes.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to log absence");
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/attendance/student", child.id] });
+      setAbsenceOpen(false);
+      setAbsenceReason("");
+      setAbsenceNotes("");
+      toast({ title: t("absence.toast_logged") });
+    },
+    onError: () => {
+      toast({ title: t("absence.toast_failed"), variant: "destructive" });
+    },
+  });
+
   const allPickupOptions: { name: string; relationship: string; isParent?: boolean }[] = [
     ...(studentDetail?.parents ?? []).map(p => ({
       name: `${p.firstName} ${p.lastName}`,
@@ -134,15 +175,15 @@ export function CheckInCard({ child }: Props) {
   const canCheckOut = pickupName.trim().length > 0;
 
   if (isLoading) {
-    return (
-      <div className="bg-card border border-card-border rounded-2xl p-4 shadow-sm animate-pulse h-20" />
-    );
+    return <div className="bg-card border border-card-border rounded-2xl p-4 shadow-sm animate-pulse h-20" />;
   }
 
   const status = att?.status ?? "not_here";
+  const loggedAbsenceReason = att?.absenceReason ?? null;
 
   return (
     <>
+      {/* Main status card */}
       <div className="bg-card border border-card-border rounded-2xl p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
@@ -159,6 +200,14 @@ export function CheckInCard({ child }: Props) {
             {status === "not_here" && (
               <p className="text-xs text-muted-foreground">
                 {t("checkin.not_arrived", { name: child.firstName, classroom: child.classroomName })}
+              </p>
+            )}
+
+            {status === "absent" && (
+              <p className="text-xs text-muted-foreground">
+                {loggedAbsenceReason
+                  ? t("absence.logged_reason", { reason: t(`absence.reason_${loggedAbsenceReason}`) })
+                  : t("absence.logged_label")}
               </p>
             )}
 
@@ -220,9 +269,36 @@ export function CheckInCard({ child }: Props) {
               {t("checkin.done")}
             </div>
           )}
+
+          {status === "absent" && (
+            <div className="flex items-center gap-1.5 px-3 py-2 bg-amber-100 text-amber-700 text-sm font-semibold rounded-xl shrink-0">
+              <CalendarOff className="w-4 h-4" />
+              {t("absence.logged_label")}
+            </div>
+          )}
         </div>
       </div>
 
+      {/* Absence banner — only when not_here and no absence logged yet */}
+      {status === "not_here" && (
+        <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+          <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+            <ClipboardList className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-semibold text-amber-900">{t("absence.banner_title")}</div>
+            <div className="text-xs text-amber-700">{t("absence.banner_sub", { name: child.firstName })}</div>
+          </div>
+          <button
+            onClick={() => { setAbsenceReason(""); setAbsenceNotes(""); setAbsenceOpen(true); }}
+            className="shrink-0 px-3 py-1.5 bg-amber-600 text-white rounded-xl text-xs font-semibold hover:bg-amber-700 transition-colors"
+          >
+            {t("absence.btn_log")}
+          </button>
+        </div>
+      )}
+
+      {/* Drop-off sheet */}
       <BottomSheet
         open={dropOffOpen}
         onOpenChange={setDropOffOpen}
@@ -252,6 +328,7 @@ export function CheckInCard({ child }: Props) {
         </div>
       </BottomSheet>
 
+      {/* Pickup sheet */}
       <BottomSheet
         open={pickupOpen}
         onOpenChange={setPickupOpen}
@@ -344,6 +421,65 @@ export function CheckInCard({ child }: Props) {
             className="w-full py-3 bg-secondary text-white font-semibold rounded-xl text-sm disabled:opacity-50 hover:bg-secondary/90 transition-colors"
           >
             {checkOutMutation.isPending ? t("checkin.checking_out") : t("checkin.confirm_pickup")}
+          </button>
+        </div>
+      </BottomSheet>
+
+      {/* Absence sheet */}
+      <BottomSheet
+        open={absenceOpen}
+        onOpenChange={setAbsenceOpen}
+        title={t("absence.sheet_title", { name: child.firstName })}
+        description={t("absence.sheet_desc", { name: child.firstName })}
+      >
+        <div className="space-y-5 pt-2">
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              {t("absence.reason_label")}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {ABSENCE_REASONS.map((reason) => {
+                const isSelected = absenceReason === reason;
+                return (
+                  <button
+                    key={reason}
+                    onClick={() => setAbsenceReason(reason)}
+                    className={[
+                      "flex flex-col items-center gap-2 py-4 px-3 rounded-2xl border-2 text-center transition-all",
+                      isSelected
+                        ? "border-amber-500 bg-amber-50"
+                        : "border-border bg-card hover:border-amber-300 hover:bg-amber-50/50",
+                    ].join(" ")}
+                  >
+                    <span className="text-2xl">{REASON_EMOJI[reason]}</span>
+                    <span className={`text-sm font-semibold ${isSelected ? "text-amber-800" : "text-foreground"}`}>
+                      {t(`absence.reason_${reason}`)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+              {t("absence.notes")}
+            </label>
+            <textarea
+              value={absenceNotes}
+              onChange={e => setAbsenceNotes(e.target.value)}
+              rows={3}
+              className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-none"
+              placeholder="..."
+            />
+          </div>
+
+          <button
+            disabled={!absenceReason || absenceMutation.isPending}
+            onClick={() => absenceMutation.mutate()}
+            className="w-full py-3 bg-amber-600 text-white font-semibold rounded-xl text-sm disabled:opacity-50 hover:bg-amber-700 transition-colors"
+          >
+            {absenceMutation.isPending ? t("absence.submitting") : t("absence.submit")}
           </button>
         </div>
       </BottomSheet>
