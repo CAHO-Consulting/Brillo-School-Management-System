@@ -116,7 +116,7 @@ export default function TeacherClock() {
 
         {/* Week summary */}
         <div className="bg-card border border-card-border rounded-2xl p-4 mb-4">
-          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">This Week</div>
+          <div className="text-xs font-bold text-primary uppercase tracking-wider mb-1">This Week</div>
           <div className="text-2xl font-bold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
             {Math.floor(weekMinutes / 60)}h {weekMinutes % 60}m
           </div>
@@ -125,7 +125,7 @@ export default function TeacherClock() {
         {/* Today's records */}
         {records && records.length > 0 && (
           <>
-            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Today's Records</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Today's Records</h2>
             <div className="space-y-2">
               {records.map((r: any, i: number) => (
                 <div key={r.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">

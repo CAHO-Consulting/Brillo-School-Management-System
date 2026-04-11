@@ -69,7 +69,7 @@ export default function SuperAdminSettings() {
         </div>
 
         <div className="bg-card border border-card-border rounded-2xl p-4 space-y-4">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">General</h3>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">General</h3>
 
           <Field
             label="School Name"
@@ -97,7 +97,7 @@ export default function SuperAdminSettings() {
         </div>
 
         <div className="bg-card border border-card-border rounded-2xl p-4 space-y-4">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Policies</h3>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">Policies</h3>
 
           <NumberField
             label="Photo Retention (hours)"
@@ -116,7 +116,7 @@ export default function SuperAdminSettings() {
         </div>
 
         <div className="bg-card border border-card-border rounded-2xl p-4 space-y-4">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Billing</h3>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">Billing</h3>
           <Field
             label="Payment Reference"
             value={form.paymentReference}

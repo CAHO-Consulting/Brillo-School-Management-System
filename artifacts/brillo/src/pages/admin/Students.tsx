@@ -141,7 +141,7 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
 
         {profile?.parents && profile.parents.length > 0 && (
           <section>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Parents / Guardians</h3>
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Parents / Guardians</h3>
             <div className="space-y-2">
               {profile.parents.map((p: any, i: number) => (
                 <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
@@ -158,7 +158,7 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
 
         {profile?.authorizedPickups && profile.authorizedPickups.length > 0 && (
           <section>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Authorized Pickups</h3>
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Authorized Pickups</h3>
             <div className="space-y-2">
               {profile.authorizedPickups.map((p: any, i: number) => (
                 <div key={i} className="bg-card border border-card-border rounded-2xl p-3">

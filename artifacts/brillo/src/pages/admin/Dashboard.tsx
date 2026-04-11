@@ -29,35 +29,35 @@ export default function AdminDashboard() {
             label="Checked In"
             value={isLoading ? "—" : String(stats?.totalCheckedIn ?? 0)}
             sub="students present"
-            bg="bg-secondary/10"
+            bg="bg-secondary/20"
           />
           <StatCard
             icon={<Clock className="w-5 h-5 text-primary" />}
             label="Staff Clocked In"
             value={isLoading ? "—" : String(stats?.staffClockedIn ?? 0)}
             sub="staff on site"
-            bg="bg-primary/10"
+            bg="bg-primary/20"
           />
           <StatCard
             icon={<DollarSign className="w-5 h-5 text-amber-600" />}
             label="Unpaid Invoices"
             value={isLoading ? "—" : fmtCurrency(stats?.unpaidInvoicesTotalCents ?? 0)}
             sub={`${stats?.unpaidInvoicesCount ?? 0} invoice(s)`}
-            bg="bg-amber-50"
+            bg="bg-amber-100"
           />
           <StatCard
             icon={<FileWarning className="w-5 h-5 text-destructive" />}
             label="Expiring Docs"
             value={isLoading ? "—" : String(stats?.pendingDocumentExpirations ?? 0)}
             sub="in next 30 days"
-            bg="bg-destructive/10"
+            bg="bg-destructive/20"
           />
         </div>
 
         {/* Classroom Occupancy */}
         {stats?.classroomOccupancy && (
           <section>
-            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Classroom Occupancy</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Classroom Occupancy</h2>
             <div className="space-y-2">
               {stats.classroomOccupancy.map((room: any) => (
                 <div key={room.classroomId} className="bg-card border border-card-border rounded-2xl px-4 py-3 shadow-xs">
@@ -80,7 +80,7 @@ export default function AdminDashboard() {
         {/* Recent Activity */}
         {stats?.recentActivity && stats.recentActivity.length > 0 && (
           <section>
-            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Activity</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Recent Activity</h2>
             <div className="space-y-2">
               {stats.recentActivity.slice(0, 3).map((post: any) => (
                 <div key={post.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">

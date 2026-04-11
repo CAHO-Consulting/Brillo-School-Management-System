@@ -36,7 +36,7 @@ export default function TeacherActivity() {
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 py-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Activity Posts</h2>
+          <h2 className="text-xs font-bold text-primary uppercase tracking-wider">Activity Posts</h2>
           <button
             onClick={() => setShowForm((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-full text-sm font-medium"

@@ -34,7 +34,7 @@ export default function ParentBilling() {
           </div>
         )}
 
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Invoices</h2>
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Invoices</h2>
 
         {isLoading ? (
           <div className="space-y-3">

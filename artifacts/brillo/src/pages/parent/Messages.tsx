@@ -33,7 +33,7 @@ export default function ParentMessages() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 py-4">
-        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Messages</h2>
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Messages</h2>
         {isLoading ? (
           <div className="space-y-3">
             {[...Array(3)].map((_, i) => (
