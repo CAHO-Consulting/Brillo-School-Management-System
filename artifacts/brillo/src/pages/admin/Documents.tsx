@@ -4,6 +4,7 @@ import { fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { useI18n } from "@/lib/i18n";
 
 function docStatus(expirationDate: string | null): string {
   if (!expirationDate) return "valid";
@@ -16,6 +17,7 @@ function docStatus(expirationDate: string | null): string {
 }
 
 export default function AdminDocuments() {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "expiring" | "expired">("all");
 
@@ -37,6 +39,13 @@ export default function AdminDocuments() {
       `${d.studentName ?? ""} ${d.documentType} ${d.fileName}`.toLowerCase().includes(search.toLowerCase())
     );
 
+  const filterLabel = (f: string) => {
+    if (f === "all") return t("common.all");
+    if (f === "expiring") return t("docs.expiring_soon");
+    if (f === "expired") return t("docs.expired_filter");
+    return f;
+  };
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl">
@@ -45,7 +54,7 @@ export default function AdminDocuments() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search documents..."
+            placeholder={t("docs.search") || "Search documents..."}
             className="w-full bg-muted border border-border rounded-2xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
@@ -55,16 +64,20 @@ export default function AdminDocuments() {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`flex-1 py-1.5 rounded-full text-xs font-medium border transition-colors capitalize ${
+              className={`flex-1 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                 filter === f ? "bg-primary text-primary-foreground border-primary" : "bg-muted border-border text-muted-foreground"
               }`}
             >
-              {f === "expiring" ? "Expiring Soon" : f.charAt(0).toUpperCase() + f.slice(1)}
+              {filterLabel(f)}
             </button>
           ))}
         </div>
 
-        <div className="text-xs text-muted-foreground mb-3">{filtered.length} document{filtered.length !== 1 ? "s" : ""}</div>
+        <div className="text-xs text-muted-foreground mb-3">
+          {filtered.length === 1
+            ? t("docs.document_count_one")
+            : t("docs.document_count_many", { count: filtered.length })}
+        </div>
 
         {isLoading ? (
           <div className="space-y-3">
@@ -99,9 +112,9 @@ export default function AdminDocuments() {
                         <StatusBadge status={status} />
                       </div>
                       <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                        <span>Uploaded {fmtDate(doc.uploadDate)}</span>
+                        <span>{t("common.uploaded", { date: fmtDate(doc.uploadDate) })}</span>
                         {doc.expirationDate && (
-                          <span>Expires {fmtDate(doc.expirationDate)}</span>
+                          <span>{t("common.expires", { date: fmtDate(doc.expirationDate) })}</span>
                         )}
                       </div>
                     </div>
@@ -111,7 +124,7 @@ export default function AdminDocuments() {
             })}
           </div>
         ) : (
-          <EmptyState type="documents" message="No documents found" />
+          <EmptyState type="documents" message={t("docs.no_docs_found")} />
         )}
       </div>
     </div>

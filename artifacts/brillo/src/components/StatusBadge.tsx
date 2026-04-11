@@ -1,34 +1,38 @@
+import { useI18n } from "@/lib/i18n";
+
 interface Props {
   status: string;
   className?: string;
 }
 
-type BadgeStyle = { bg: string; text: string; label: string };
+type BadgeStyle = { bg: string; text: string };
 
 const STYLES: Record<string, BadgeStyle> = {
-  not_here: { bg: "bg-amber-100", text: "text-amber-700", label: "Not Here Yet" },
-  checked_in: { bg: "bg-secondary/15", text: "text-secondary", label: "Checked In" },
-  checked_out: { bg: "bg-muted", text: "text-muted-foreground", label: "Checked Out" },
-  absent: { bg: "bg-muted", text: "text-muted-foreground", label: "Absent" },
-  due: { bg: "bg-amber-100", text: "text-amber-700", label: "Due" },
-  overdue: { bg: "bg-destructive/10", text: "text-destructive", label: "Overdue" },
-  paid: { bg: "bg-secondary/15", text: "text-secondary", label: "Paid" },
-  void: { bg: "bg-muted", text: "text-muted-foreground", label: "Void" },
-  valid: { bg: "bg-secondary/15", text: "text-secondary", label: "Valid" },
-  expiring_soon: { bg: "bg-amber-100", text: "text-amber-700", label: "Expiring Soon" },
-  expired: { bg: "bg-destructive/10", text: "text-destructive", label: "Expired" },
-  clocked_in: { bg: "bg-secondary/15", text: "text-secondary", label: "Clocked In" },
-  clocked_out: { bg: "bg-muted", text: "text-muted-foreground", label: "Clocked Out" },
-  pending: { bg: "bg-amber-100", text: "text-amber-700", label: "Pending" },
-  approved: { bg: "bg-secondary/15", text: "text-secondary", label: "Approved" },
-  denied: { bg: "bg-destructive/10", text: "text-destructive", label: "Denied" },
+  not_here:     { bg: "bg-amber-100",       text: "text-amber-700" },
+  checked_in:   { bg: "bg-secondary/15",    text: "text-secondary" },
+  checked_out:  { bg: "bg-muted",           text: "text-muted-foreground" },
+  absent:       { bg: "bg-muted",           text: "text-muted-foreground" },
+  due:          { bg: "bg-amber-100",       text: "text-amber-700" },
+  overdue:      { bg: "bg-destructive/10",  text: "text-destructive" },
+  paid:         { bg: "bg-secondary/15",    text: "text-secondary" },
+  void:         { bg: "bg-muted",           text: "text-muted-foreground" },
+  valid:        { bg: "bg-secondary/15",    text: "text-secondary" },
+  expiring_soon:{ bg: "bg-amber-100",       text: "text-amber-700" },
+  expired:      { bg: "bg-destructive/10",  text: "text-destructive" },
+  clocked_in:   { bg: "bg-secondary/15",    text: "text-secondary" },
+  clocked_out:  { bg: "bg-muted",           text: "text-muted-foreground" },
+  pending:      { bg: "bg-amber-100",       text: "text-amber-700" },
+  approved:     { bg: "bg-secondary/15",    text: "text-secondary" },
+  denied:       { bg: "bg-destructive/10",  text: "text-destructive" },
 };
 
 export function StatusBadge({ status, className = "" }: Props) {
-  const s = STYLES[status] ?? { bg: "bg-muted", text: "text-muted-foreground", label: status };
+  const { t } = useI18n();
+  const s = STYLES[status] ?? { bg: "bg-muted", text: "text-muted-foreground" };
+  const label = t(`status.${status}`, {});
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text} ${className}`}>
-      {s.label}
+      {label === `status.${status}` ? status : label}
     </span>
   );
 }

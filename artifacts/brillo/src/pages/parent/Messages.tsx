@@ -2,14 +2,16 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
-import { Send, MessageCircle } from "lucide-react";
+import { Send } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { toast } from "@/hooks/use-toast";
+import { useI18n } from "@/lib/i18n";
 
 const PARENT_ID = 1;
 const PARENT_TYPE = "parent";
 
 export default function ParentMessages() {
+  const { t } = useI18n();
   const [activeThread, setActiveThread] = useState<any | null>(null);
 
   const { data: threads, isLoading } = useQuery({
@@ -34,7 +36,7 @@ export default function ParentMessages() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
-        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Messages</h2>
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("messages.title")}</h2>
         {isLoading ? (
           <div className="space-y-3">
             {[...Array(3)].map((_, i) => (
@@ -43,28 +45,28 @@ export default function ParentMessages() {
           </div>
         ) : threads && threads.length > 0 ? (
           <div className="space-y-2">
-            {threads.map((t: any, i: number) => (
+            {threads.map((thread: any, i: number) => (
               <button
-                key={`${t.recipientId}-${t.recipientType}`}
-                onClick={() => setActiveThread(t)}
+                key={`${thread.recipientId}-${thread.recipientType}`}
+                onClick={() => setActiveThread(thread)}
                 className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors"
               >
                 <div className="flex items-center gap-3">
                   <Avatar
-                    firstName={(t.recipientName?.split(" ")[0]) ?? "?"}
-                    lastName={(t.recipientName?.split(" ")[1]) ?? "?"}
+                    firstName={(thread.recipientName?.split(" ")[0]) ?? "?"}
+                    lastName={(thread.recipientName?.split(" ")[1]) ?? "?"}
                     colorIndex={i}
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm text-foreground">{t.recipientName}</span>
-                      <span className="text-xs text-muted-foreground">{fmtTimestamp(t.lastMessageAt)}</span>
+                      <span className="font-semibold text-sm text-foreground">{thread.recipientName}</span>
+                      <span className="text-xs text-muted-foreground">{fmtTimestamp(thread.lastMessageAt)}</span>
                     </div>
-                    <p className="text-sm text-muted-foreground truncate mt-0.5">{t.lastMessage}</p>
+                    <p className="text-sm text-muted-foreground truncate mt-0.5">{thread.lastMessage}</p>
                   </div>
-                  {t.unreadCount > 0 && (
+                  {thread.unreadCount > 0 && (
                     <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold">
-                      {t.unreadCount}
+                      {thread.unreadCount}
                     </span>
                   )}
                 </div>
@@ -72,7 +74,7 @@ export default function ParentMessages() {
             ))}
           </div>
         ) : (
-          <EmptyState type="messages" message="No messages yet" />
+          <EmptyState type="messages" message={t("messages.no_messages")} />
         )}
       </div>
     </div>
@@ -82,6 +84,7 @@ export default function ParentMessages() {
 function ThreadView({ thread, senderId, senderType, onBack }: {
   thread: any; senderId: number; senderType: string; onBack: () => void;
 }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const qc = useQueryClient();
 
@@ -119,13 +122,13 @@ function ThreadView({ thread, senderId, senderType, onBack }: {
       setText("");
       qc.invalidateQueries({ queryKey: ["/api/messages/thread", senderId, partnerId] });
     },
-    onError: () => toast({ title: "Failed to send message", variant: "destructive" }),
+    onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
   });
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden h-full">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
-        <button onClick={onBack} className="text-primary text-sm font-medium">Back</button>
+        <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
         <span className="font-semibold text-sm text-foreground flex-1 text-center">{partnerName}</span>
         <div className="w-10" />
       </div>
@@ -156,7 +159,7 @@ function ThreadView({ thread, senderId, senderType, onBack }: {
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Message..."
+          placeholder={t("messages.placeholder")}
           rows={1}
           className="flex-1 bg-muted border border-border rounded-2xl px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
           onKeyDown={(e) => {

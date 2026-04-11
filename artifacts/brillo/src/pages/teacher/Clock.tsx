@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp, fmtTimestampFull } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "@/hooks/use-toast";
-import { Clock, LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut } from "lucide-react";
 import { useRole } from "@/lib/role";
+import { useI18n } from "@/lib/i18n";
 
 const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
 
@@ -16,6 +17,7 @@ function msToHours(ms: number): string {
 
 export default function TeacherClock() {
   const { role } = useRole();
+  const { t } = useI18n();
   const staffId = STAFF_IDS[role] ?? 7;
   const qc = useQueryClient();
 
@@ -51,9 +53,9 @@ export default function TeacherClock() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/staff/clock-records", staffId] });
-      toast({ title: "Clocked in successfully" });
+      toast({ title: t("clock.toast_clocked_in") });
     },
-    onError: () => toast({ title: "Clock-in failed", variant: "destructive" }),
+    onError: () => toast({ title: t("clock.toast_clockin_failed"), variant: "destructive" }),
   });
 
   const clockOut = useMutation({
@@ -63,9 +65,9 @@ export default function TeacherClock() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/staff/clock-records", staffId] });
-      toast({ title: "Clocked out successfully" });
+      toast({ title: t("clock.toast_clocked_out") });
     },
-    onError: () => toast({ title: "Clock-out failed", variant: "destructive" }),
+    onError: () => toast({ title: t("clock.toast_clockout_failed"), variant: "destructive" }),
   });
 
   const activeRecord = records?.find((r: any) => r.clockIn && !r.clockOut);
@@ -81,14 +83,15 @@ export default function TeacherClock() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
-        {/* Clock status card */}
         <div className={`rounded-2xl p-6 mb-4 text-center ${isClockedIn ? "bg-secondary/15" : "bg-muted"}`}>
           <div className={`text-4xl font-bold mb-1 ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}
             style={{ fontFamily: "Fraunces, serif" }}>
             {isClockedIn ? msToHours(elapsedMs) : "--:--"}
           </div>
           <div className={`text-sm font-medium ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}>
-            {isClockedIn ? `Clocked in at ${fmtTimestamp(activeRecord.clockIn)}` : "Not clocked in"}
+            {isClockedIn
+              ? t("clock.clocked_in_at", { time: fmtTimestamp(activeRecord.clockIn) })
+              : t("clock.not_clocked_in")}
           </div>
 
           <div className="mt-4">
@@ -99,7 +102,7 @@ export default function TeacherClock() {
                 className="flex items-center gap-2 mx-auto px-6 py-3 bg-secondary text-secondary-foreground rounded-2xl font-semibold text-sm disabled:opacity-50"
               >
                 <LogIn className="w-5 h-5" />
-                Clock In
+                {t("clock.btn_clock_in")}
               </button>
             ) : (
               <button
@@ -108,26 +111,24 @@ export default function TeacherClock() {
                 className="flex items-center gap-2 mx-auto px-6 py-3 bg-foreground text-background rounded-2xl font-semibold text-sm disabled:opacity-50"
               >
                 <LogOut className="w-5 h-5" />
-                Clock Out
+                {t("clock.btn_clock_out")}
               </button>
             )}
           </div>
         </div>
 
-        {/* Week summary */}
         <div className="bg-card border border-card-border rounded-2xl p-4 mb-4">
-          <div className="text-xs font-bold text-primary uppercase tracking-wider mb-1">This Week</div>
+          <div className="text-xs font-bold text-primary uppercase tracking-wider mb-1">{t("clock.this_week")}</div>
           <div className="text-2xl font-bold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
             {Math.floor(weekMinutes / 60)}h {weekMinutes % 60}m
           </div>
         </div>
 
-        {/* Today's records */}
         {records && records.length > 0 && (
           <>
-            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Today's Records</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("clock.todays_records")}</h2>
             <div className="space-y-2">
-              {records.map((r: any, i: number) => (
+              {records.map((r: any) => (
                 <div key={r.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                   <div className="flex items-center justify-between">
                     <div>
@@ -136,7 +137,9 @@ export default function TeacherClock() {
                         {r.clockOut && ` — ${fmtTimestamp(r.clockOut)}`}
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        {r.clockOut ? msToHours(new Date(r.clockOut).getTime() - new Date(r.clockIn).getTime()) : "In progress"}
+                        {r.clockOut
+                          ? msToHours(new Date(r.clockOut).getTime() - new Date(r.clockIn).getTime())
+                          : t("clock.in_progress")}
                       </div>
                     </div>
                     <StatusBadge status={r.clockOut ? "clocked_out" : "clocked_in"} />

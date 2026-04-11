@@ -6,21 +6,23 @@ import { Avatar } from "@/components/Avatar";
 import { toast } from "@/hooks/use-toast";
 import { CheckCircle, XCircle, UserCheck, Search } from "lucide-react";
 import { useRole } from "@/lib/role";
+import { useI18n } from "@/lib/i18n";
 
 const CLASSROOM_IDS: Record<string, number> = {
-  teacher: 1,        // Infant I
-  elevated_teacher: 3, // Toddler
+  teacher: 1,
+  elevated_teacher: 3,
 };
 
 const STAFF_IDS: Record<string, number> = {
-  teacher: 1,        // Elena Voss
-  elevated_teacher: 3, // Priya Sharma
+  teacher: 1,
+  elevated_teacher: 3,
 };
 
 const today = new Date().toISOString().slice(0, 10);
 
 export default function TeacherAttendance() {
   const { role } = useRole();
+  const { t } = useI18n();
   const classroomId = CLASSROOM_IDS[role] ?? 1;
   const staffId = STAFF_IDS[role] ?? 1;
   const [search, setSearch] = useState("");
@@ -46,9 +48,9 @@ export default function TeacherAttendance() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/attendance/classroom", classroomId, today] });
-      toast({ title: "Student checked in" });
+      toast({ title: t("attendance.toast_checked_in") });
     },
-    onError: () => toast({ title: "Check-in failed", variant: "destructive" }),
+    onError: () => toast({ title: t("attendance.toast_checkin_failed"), variant: "destructive" }),
   });
 
   const checkOut = useMutation({
@@ -62,9 +64,9 @@ export default function TeacherAttendance() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/attendance/classroom", classroomId, today] });
-      toast({ title: "Student checked out" });
+      toast({ title: t("attendance.toast_checked_out") });
     },
-    onError: () => toast({ title: "Check-out failed", variant: "destructive" }),
+    onError: () => toast({ title: t("attendance.toast_checkout_failed"), variant: "destructive" }),
   });
 
   const filtered = (records ?? []).filter((r: any) =>
@@ -78,20 +80,18 @@ export default function TeacherAttendance() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl">
-        {/* Stats */}
         <div className="grid grid-cols-3 gap-2 md:gap-3 mb-4">
-          <StatPill label="Present" value={checkedIn.length} color="bg-secondary/15 text-secondary" />
-          <StatPill label="Not Arrived" value={notYet.length} color="bg-amber-100 text-amber-700" />
-          <StatPill label="Departed" value={checkedOut.length} color="bg-muted text-muted-foreground" />
+          <StatPill label={t("attendance.present")} value={checkedIn.length} color="bg-secondary/15 text-secondary" />
+          <StatPill label={t("attendance.not_arrived")} value={notYet.length} color="bg-amber-100 text-amber-700" />
+          <StatPill label={t("attendance.departed")} value={checkedOut.length} color="bg-muted text-muted-foreground" />
         </div>
 
-        {/* Search */}
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search students..."
+            placeholder={t("attendance.search") || "Search students..."}
             className="w-full bg-muted border border-border rounded-2xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
@@ -133,6 +133,7 @@ function StatPill({ label, value, color }: { label: string; value: number; color
 function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }: {
   record: any; colorIndex: number; onCheckIn: () => void; onCheckOut: () => void; isPending: boolean;
 }) {
+  const { t } = useI18n();
   const status = record.checkOutTime ? "checked_out" : record.checkInTime ? "checked_in" : "absent";
 
   return (
@@ -145,9 +146,13 @@ function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }
             <StatusBadge status={status} />
           </div>
           <div className="text-xs text-muted-foreground mt-0.5">
-            {record.checkInTime && <span>In: {fmtTimestamp(record.checkInTime)}</span>}
-            {record.checkOutTime && <span> · Out: {fmtTimestamp(record.checkOutTime)}</span>}
-            {!record.checkInTime && <span>Not yet arrived</span>}
+            {record.checkInTime && (
+              <span>{t("attendance.in", { time: fmtTimestamp(record.checkInTime) })}</span>
+            )}
+            {record.checkOutTime && (
+              <span> · {t("attendance.out", { time: fmtTimestamp(record.checkOutTime) })}</span>
+            )}
+            {!record.checkInTime && <span>{t("attendance.not_yet_arrived")}</span>}
           </div>
         </div>
         <div className="flex flex-col gap-1">
@@ -158,7 +163,7 @@ function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }
               className="flex items-center gap-1 px-3 py-1.5 bg-secondary text-secondary-foreground rounded-full text-xs font-medium disabled:opacity-50"
             >
               <UserCheck className="w-3.5 h-3.5" />
-              In
+              {t("attendance.btn_in")}
             </button>
           )}
           {record.checkInTime && !record.checkOutTime && (
@@ -168,7 +173,7 @@ function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }
               className="flex items-center gap-1 px-3 py-1.5 bg-muted text-muted-foreground rounded-full text-xs font-medium disabled:opacity-50"
             >
               <XCircle className="w-3.5 h-3.5" />
-              Out
+              {t("attendance.btn_out")}
             </button>
           )}
           {record.checkOutTime && (

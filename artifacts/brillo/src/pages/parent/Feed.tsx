@@ -4,6 +4,7 @@ import { fmtTimestampFull } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
 import { CheckInCard } from "@/components/parent/CheckInCard";
+import { useI18n } from "@/lib/i18n";
 
 const PARENT_ID = 1;
 
@@ -16,6 +17,8 @@ interface ChildSummary {
 }
 
 export default function ParentFeed() {
+  const { t } = useI18n();
+
   const { data: children, isLoading: childrenLoading } = useQuery<ChildSummary[]>({
     queryKey: ["/api/parents", PARENT_ID, "students"],
     queryFn: async () => {
@@ -58,7 +61,7 @@ export default function ParentFeed() {
   if (childrenLoading) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-muted-foreground text-sm">Loading...</div>
+        <div className="text-muted-foreground text-sm">{t("common.loading")}</div>
       </div>
     );
   }
@@ -110,7 +113,7 @@ export default function ParentFeed() {
 
         {announcements && announcements.length > 0 && (
           <section>
-            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Announcements</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("home.announcements")}</h2>
             <div className="space-y-2">
               {announcements.map((ann: any) => (
                 <div key={ann.id} className="bg-primary/15 border border-primary/30 rounded-2xl p-4">
@@ -134,7 +137,7 @@ export default function ParentFeed() {
         {infantLogs && infantLogs.length > 0 && (
           <section>
             <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">
-              Today's Log — {activeChild?.firstName}
+              {t("home.todays_log", { name: activeChild?.firstName ?? "" })}
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
               {infantLogs.map((log: any) => (
@@ -145,9 +148,9 @@ export default function ParentFeed() {
         )}
 
         <section>
-          <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Activity</h2>
+          <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("home.activity")}</h2>
           {postsLoading ? (
-            <div className="text-sm text-muted-foreground">Loading activity...</div>
+            <div className="text-sm text-muted-foreground">{t("common.loading")}</div>
           ) : posts && posts.length > 0 ? (
             <div className="space-y-3">
               {posts.map((post: any, i: number) => (
@@ -155,7 +158,7 @@ export default function ParentFeed() {
               ))}
             </div>
           ) : (
-            <EmptyState type="activity" message="No activity posts yet today" />
+            <EmptyState type="activity" message={t("home.no_activity")} />
           )}
         </section>
       </div>
@@ -164,19 +167,21 @@ export default function ParentFeed() {
 }
 
 function InfantLogCard({ log }: { log: any }) {
-  const typeConfig: Record<string, { icon: string; color: string; label: string }> = {
-    feeding: { icon: "🍼", color: "bg-amber-100 border-amber-300", label: "Feeding" },
-    nap: { icon: "😴", color: "bg-blue-100 border-blue-300", label: "Nap" },
-    diaper: { icon: "🧷", color: "bg-rose-100 border-rose-300", label: "Diaper" },
-    mood: { icon: "😊", color: "bg-emerald-100 border-emerald-300", label: "Mood" },
-    milestone: { icon: "🌟", color: "bg-primary/20 border-primary/40", label: "Milestone" },
-    health_check: { icon: "🩺", color: "bg-violet-100 border-violet-300", label: "Health Check" },
+  const { t } = useI18n();
+  const typeConfig: Record<string, { icon: string; color: string }> = {
+    feeding:      { icon: "🍼", color: "bg-amber-100 border-amber-300" },
+    nap:          { icon: "😴", color: "bg-blue-100 border-blue-300" },
+    diaper:       { icon: "🧷", color: "bg-rose-100 border-rose-300" },
+    mood:         { icon: "😊", color: "bg-emerald-100 border-emerald-300" },
+    milestone:    { icon: "🌟", color: "bg-primary/20 border-primary/40" },
+    health_check: { icon: "🩺", color: "bg-violet-100 border-violet-300" },
   };
-  const cfg = typeConfig[log.logType] ?? { icon: "📋", color: "bg-muted border-border", label: log.logType };
+  const cfg = typeConfig[log.logType] ?? { icon: "📋", color: "bg-muted border-border" };
+  const label = t(`log.${log.logType}`);
   return (
     <div className={`border rounded-2xl p-3 ${cfg.color}`}>
       <div className="text-lg mb-1">{cfg.icon}</div>
-      <div className="text-xs font-bold text-foreground">{cfg.label}</div>
+      <div className="text-xs font-bold text-foreground">{label}</div>
       {log.feedAmount && <div className="text-xs text-muted-foreground">{log.feedAmount}oz</div>}
       {log.mood && <div className="text-xs text-muted-foreground capitalize">{log.mood}</div>}
       {log.napDuration && <div className="text-xs text-muted-foreground">{log.napDuration} min</div>}
@@ -186,6 +191,7 @@ function InfantLogCard({ log }: { log: any }) {
 }
 
 function ActivityCard({ post, colorIndex }: { post: any; colorIndex: number }) {
+  const { t } = useI18n();
   const parts = (post.staffName as string)?.split(" ") ?? ["?", "?"];
   return (
     <div className="bg-card border border-card-border rounded-2xl p-4 shadow-sm">
@@ -198,7 +204,11 @@ function ActivityCard({ post, colorIndex }: { post: any; colorIndex: number }) {
           </div>
           <p className="text-sm text-foreground mt-1 leading-relaxed">{post.content}</p>
           {post.studentCount && (
-            <p className="text-xs text-secondary font-medium mt-2">{post.studentCount} students tagged</p>
+            <p className="text-xs text-secondary font-medium mt-2">
+              {post.studentCount === 1
+                ? t("home.students_tagged_one")
+                : t("home.students_tagged_many", { count: post.studentCount })}
+            </p>
           )}
         </div>
       </div>

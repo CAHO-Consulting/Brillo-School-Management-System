@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtTimestamp, fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Avatar } from "@/components/Avatar";
-import { Search, Users } from "lucide-react";
+import { Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { useI18n } from "@/lib/i18n";
 
 export default function AdminStaff() {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
 
   const { data: staff, isLoading } = useQuery({
@@ -39,6 +41,8 @@ export default function AdminStaff() {
     `${s.firstName} ${s.lastName}`.toLowerCase().includes(search.toLowerCase())
   );
 
+  const clockedInCount = filtered.filter((s: any) => clockStatusMap.get(s.id) === "clocked_in").length;
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-6xl">
@@ -47,14 +51,14 @@ export default function AdminStaff() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search staff..."
+            placeholder={t("staff.search")}
             className="w-full bg-muted border border-border rounded-2xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
 
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs text-muted-foreground">
-            {filtered.filter((s: any) => clockStatusMap.get(s.id) === "clocked_in").length} of {filtered.length} clocked in
+            {t("staff.clocked_in_count", { count: clockedInCount, total: filtered.length })}
           </span>
         </div>
 
@@ -76,7 +80,7 @@ export default function AdminStaff() {
             ))}
           </div>
         ) : (
-          <EmptyState type="staff" message="No staff found" />
+          <EmptyState type="staff" message={t("staff.no_staff")} />
         )}
       </div>
     </div>
@@ -84,6 +88,7 @@ export default function AdminStaff() {
 }
 
 function StaffCard({ member, colorIndex, clockStatus }: { member: any; colorIndex: number; clockStatus: string }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
 
   const { data: hours } = useQuery({
@@ -101,11 +106,11 @@ function StaffCard({ member, colorIndex, clockStatus }: { member: any; colorInde
     enabled: expanded,
   });
 
-  const roleLabelMap: Record<string, string> = {
-    teacher: "Teacher",
-    elevated_teacher: "Lead Teacher",
-    admin: "Administrator",
-    super_admin: "Super Admin",
+  const roleLabelKey: Record<string, string> = {
+    teacher: "staff.role.teacher",
+    elevated_teacher: "staff.role.elevated_teacher",
+    admin: "staff.role.admin",
+    super_admin: "staff.role.super_admin",
   };
 
   return (
@@ -122,7 +127,7 @@ function StaffCard({ member, colorIndex, clockStatus }: { member: any; colorInde
               <StatusBadge status={clockStatus} />
             </div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              {roleLabelMap[member.role] ?? member.role}
+              {t(roleLabelKey[member.role] ?? "staff.role.teacher")}
               {member.classroomName && ` · ${member.classroomName}`}
             </div>
           </div>
@@ -132,19 +137,19 @@ function StaffCard({ member, colorIndex, clockStatus }: { member: any; colorInde
       {expanded && (
         <div className="px-4 pb-4 pt-0 space-y-2 border-t border-border">
           <div className="grid grid-cols-2 gap-2 pt-3">
-            <InfoItem label="Email" value={member.email} />
-            <InfoItem label="Phone" value={member.phone} />
-            <InfoItem label="Start Date" value={fmtDate(member.startDate)} />
+            <InfoItem label={t("staff.email")} value={member.email} />
+            <InfoItem label={t("staff.phone")} value={member.phone} />
+            <InfoItem label={t("staff.start_date")} value={fmtDate(member.startDate)} />
             {hours && (
               <InfoItem
-                label="This Week"
+                label={t("staff.this_week")}
                 value={`${Math.floor(hours.totalMinutes / 60)}h ${hours.totalMinutes % 60}m`}
               />
             )}
           </div>
           {member.certifications && (
             <div className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">Certs: </span>{member.certifications}
+              <span className="font-medium text-foreground">{t("staff.certs")} </span>{member.certifications}
             </div>
           )}
         </div>

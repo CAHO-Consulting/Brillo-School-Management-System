@@ -4,6 +4,7 @@ import { LogIn, LogOut, Clock, User, CheckCircle2, ShieldCheck } from "lucide-re
 import { StatusBadge } from "@/components/StatusBadge";
 import { BottomSheet } from "@/components/BottomSheet";
 import { toast } from "@/hooks/use-toast";
+import { useI18n } from "@/lib/i18n";
 
 interface ChildSummary {
   id: number;
@@ -36,6 +37,7 @@ function fmtTime(iso: string | null): string {
 }
 
 export function CheckInCard({ child }: Props) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [dropOffOpen, setDropOffOpen] = useState(false);
   const [pickupOpen, setPickupOpen] = useState(false);
@@ -73,10 +75,17 @@ export function CheckInCard({ child }: Props) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/attendance/student", child.id] });
       setDropOffOpen(false);
-      toast({ title: `${child.firstName} checked in`, description: `Drop-off by ${dropOffPerson}` });
+      toast({
+        title: t("checkin.toast_checked_in", { name: child.firstName }),
+        description: t("checkin.toast_dropoff_by", { person: dropOffPerson }),
+      });
     },
     onError: () => {
-      toast({ title: "Check-in failed", description: "Please try again.", variant: "destructive" });
+      toast({
+        title: t("checkin.toast_checkin_failed"),
+        description: t("checkin.toast_checkin_failed_desc"),
+        variant: "destructive",
+      });
     },
   });
 
@@ -95,10 +104,17 @@ export function CheckInCard({ child }: Props) {
       qc.invalidateQueries({ queryKey: ["/api/attendance/student", child.id] });
       setPickupOpen(false);
       const name = selectedPickup === "__custom__" ? customPickup : selectedPickup;
-      toast({ title: `${child.firstName} checked out`, description: `Picked up by ${name}` });
+      toast({
+        title: t("checkin.toast_checked_out", { name: child.firstName }),
+        description: t("checkin.toast_pickup_by", { person: name }),
+      });
     },
     onError: () => {
-      toast({ title: "Check-out failed", description: "Please try again.", variant: "destructive" });
+      toast({
+        title: t("checkin.toast_checkout_failed"),
+        description: t("checkin.toast_checkout_failed_desc"),
+        variant: "destructive",
+      });
     },
   });
 
@@ -135,14 +151,14 @@ export function CheckInCard({ child }: Props) {
               {status === "checked_in" && att?.checkInTime && (
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  since {fmtTime(att.checkInTime)}
+                  {t("checkin.since", { time: fmtTime(att.checkInTime) })}
                 </span>
               )}
             </div>
 
             {status === "not_here" && (
               <p className="text-xs text-muted-foreground">
-                {child.firstName} hasn't arrived at {child.classroomName} yet today.
+                {t("checkin.not_arrived", { name: child.firstName, classroom: child.classroomName })}
               </p>
             )}
 
@@ -151,10 +167,10 @@ export function CheckInCard({ child }: Props) {
                 {att?.dropOffPerson && (
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
                     <User className="w-3 h-3 shrink-0" />
-                    Dropped off by <span className="text-foreground font-medium ml-1">{att.dropOffPerson}</span>
+                    {t("checkin.dropped_off_by")} <span className="text-foreground font-medium ml-1">{att.dropOffPerson}</span>
                   </p>
                 )}
-                <p className="text-xs text-muted-foreground">In {child.classroomName}</p>
+                <p className="text-xs text-muted-foreground">{t("checkin.in_classroom", { classroom: child.classroomName })}</p>
               </div>
             )}
 
@@ -171,7 +187,7 @@ export function CheckInCard({ child }: Props) {
                     ) : (
                       <User className="w-3 h-3 shrink-0" />
                     )}
-                    Picked up by <span className="text-foreground font-medium ml-1">{att.pickupPerson}</span>
+                    {t("checkin.picked_up_by")} <span className="text-foreground font-medium ml-1">{att.pickupPerson}</span>
                   </p>
                 )}
               </div>
@@ -184,7 +200,7 @@ export function CheckInCard({ child }: Props) {
               className="flex items-center gap-1.5 px-3 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary/90 transition-colors shrink-0"
             >
               <LogIn className="w-4 h-4" />
-              Drop Off
+              {t("checkin.drop_off")}
             </button>
           )}
 
@@ -194,14 +210,14 @@ export function CheckInCard({ child }: Props) {
               className="flex items-center gap-1.5 px-3 py-2 bg-secondary text-white text-sm font-semibold rounded-xl hover:bg-secondary/90 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
-              Pick Up
+              {t("checkin.pick_up")}
             </button>
           )}
 
           {status === "checked_out" && (
             <div className="flex items-center gap-1.5 px-3 py-2 bg-muted text-muted-foreground text-sm font-semibold rounded-xl shrink-0">
               <CheckCircle2 className="w-4 h-4" />
-              Done
+              {t("checkin.done")}
             </div>
           )}
         </div>
@@ -210,13 +226,13 @@ export function CheckInCard({ child }: Props) {
       <BottomSheet
         open={dropOffOpen}
         onOpenChange={setDropOffOpen}
-        title={`Drop Off — ${child.firstName}`}
-        description="Confirm who is dropping off today"
+        title={t("checkin.sheet_drop_title", { name: child.firstName })}
+        description={t("checkin.sheet_drop_desc")}
       >
         <div className="space-y-4 pt-2">
           <div>
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Who is dropping off?
+              {t("checkin.who_dropping_off")}
             </label>
             <input
               type="text"
@@ -231,7 +247,7 @@ export function CheckInCard({ child }: Props) {
             onClick={() => checkInMutation.mutate()}
             className="w-full py-3 bg-primary text-white font-semibold rounded-xl text-sm disabled:opacity-50 hover:bg-primary/90 transition-colors"
           >
-            {checkInMutation.isPending ? "Checking in…" : `Confirm Drop-off`}
+            {checkInMutation.isPending ? t("checkin.confirming") : t("checkin.confirm_dropoff")}
           </button>
         </div>
       </BottomSheet>
@@ -239,13 +255,13 @@ export function CheckInCard({ child }: Props) {
       <BottomSheet
         open={pickupOpen}
         onOpenChange={setPickupOpen}
-        title={`Pick Up — ${child.firstName}`}
-        description="Select who is picking up today"
+        title={t("checkin.sheet_pickup_title", { name: child.firstName })}
+        description={t("checkin.sheet_pickup_desc")}
       >
         <div className="space-y-4 pt-2">
           <div>
             <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-              Authorized People
+              {t("checkin.authorized_people")}
             </label>
             <div className="space-y-2">
               {allPickupOptions.map((opt) => {
@@ -267,12 +283,12 @@ export function CheckInCard({ child }: Props) {
                     </div>
                     {opt.isParent && (
                       <span className="text-xs bg-primary/10 text-primary font-medium px-2 py-0.5 rounded-full">
-                        Parent
+                        {t("checkin.parent_badge")}
                       </span>
                     )}
                     {!opt.isParent && (
                       <span className="text-xs bg-secondary/10 text-secondary font-medium px-2 py-0.5 rounded-full">
-                        Authorized
+                        {t("checkin.authorized_badge")}
                       </span>
                     )}
                   </button>
@@ -288,7 +304,7 @@ export function CheckInCard({ child }: Props) {
                     : "border-border bg-card hover:border-primary/40",
                 ].join(" ")}
               >
-                <span className="text-sm font-semibold text-foreground">Other person…</span>
+                <span className="text-sm font-semibold text-foreground">{t("checkin.other_person")}</span>
               </button>
             </div>
           </div>
@@ -301,7 +317,7 @@ export function CheckInCard({ child }: Props) {
                 onChange={e => setCustomPickup(e.target.value)}
                 autoFocus
                 className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                placeholder="Full name"
+                placeholder={t("checkin.full_name")}
               />
               <label className="flex items-center gap-3 cursor-pointer">
                 <div
@@ -317,7 +333,7 @@ export function CheckInCard({ child }: Props) {
                     </svg>
                   )}
                 </div>
-                <span className="text-sm text-foreground">This pickup is authorized</span>
+                <span className="text-sm text-foreground">{t("checkin.pickup_authorized")}</span>
               </label>
             </div>
           )}
@@ -327,7 +343,7 @@ export function CheckInCard({ child }: Props) {
             onClick={() => checkOutMutation.mutate()}
             className="w-full py-3 bg-secondary text-white font-semibold rounded-xl text-sm disabled:opacity-50 hover:bg-secondary/90 transition-colors"
           >
-            {checkOutMutation.isPending ? "Checking out…" : `Confirm Pickup`}
+            {checkOutMutation.isPending ? t("checkin.checking_out") : t("checkin.confirm_pickup")}
           </button>
         </div>
       </BottomSheet>

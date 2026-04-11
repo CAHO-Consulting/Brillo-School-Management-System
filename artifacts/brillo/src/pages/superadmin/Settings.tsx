@@ -2,8 +2,10 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { Settings } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export default function SuperAdminSettings() {
+  const { t } = useI18n();
   const qc = useQueryClient();
 
   const { data: settings, isLoading } = useQuery({
@@ -47,15 +49,15 @@ export default function SuperAdminSettings() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/school/settings"] });
-      toast({ title: "Settings saved" });
+      toast({ title: t("settings.toast_saved") });
     },
-    onError: () => toast({ title: "Failed to save settings", variant: "destructive" }),
+    onError: () => toast({ title: t("settings.toast_failed"), variant: "destructive" }),
   });
 
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-muted-foreground text-sm">Loading...</div>
+        <div className="text-muted-foreground text-sm">{t("common.loading")}</div>
       </div>
     );
   }
@@ -65,49 +67,49 @@ export default function SuperAdminSettings() {
       <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 max-w-4xl">
         <div className="flex items-center gap-2 mb-2">
           <Settings className="w-4 h-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">School Settings</h2>
+          <h2 className="text-sm font-semibold text-foreground">{t("settings.title")}</h2>
         </div>
 
         <div className="bg-card border border-card-border rounded-2xl p-4 space-y-4">
-          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">General</h3>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("settings.general")}</h3>
 
           <Field
-            label="School Name"
+            label={t("settings.school_name")}
             value={form.name}
             onChange={(v) => setForm((f) => ({ ...f, name: v }))}
           />
           <Field
-            label="Address"
+            label={t("settings.address")}
             value={form.address}
             onChange={(v) => setForm((f) => ({ ...f, address: v }))}
           />
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Timezone</label>
+            <label className="text-xs text-muted-foreground mb-1 block">{t("settings.timezone")}</label>
             <select
               value={form.timezone}
               onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))}
               className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm"
             >
-              <option value="America/Chicago">Central Time (Chicago)</option>
-              <option value="America/New_York">Eastern Time (New York)</option>
-              <option value="America/Denver">Mountain Time (Denver)</option>
-              <option value="America/Los_Angeles">Pacific Time (Los Angeles)</option>
+              <option value="America/Chicago">{t("settings.tz.chicago")}</option>
+              <option value="America/New_York">{t("settings.tz.new_york")}</option>
+              <option value="America/Denver">{t("settings.tz.denver")}</option>
+              <option value="America/Los_Angeles">{t("settings.tz.la")}</option>
             </select>
           </div>
         </div>
 
         <div className="bg-card border border-card-border rounded-2xl p-4 space-y-4">
-          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">Policies</h3>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("settings.policies")}</h3>
 
           <NumberField
-            label="Photo Retention (hours)"
+            label={t("settings.photo_retention")}
             value={form.photoRetentionHours}
             onChange={(v) => setForm((f) => ({ ...f, photoRetentionHours: v }))}
             min={1}
             max={168}
           />
           <NumberField
-            label="Late Pickup Grace (minutes)"
+            label={t("settings.late_pickup_grace")}
             value={form.latePickupGraceMinutes}
             onChange={(v) => setForm((f) => ({ ...f, latePickupGraceMinutes: v }))}
             min={0}
@@ -116,12 +118,12 @@ export default function SuperAdminSettings() {
         </div>
 
         <div className="bg-card border border-card-border rounded-2xl p-4 space-y-4">
-          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">Billing</h3>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("settings.billing")}</h3>
           <Field
-            label="Payment Reference"
+            label={t("settings.payment_reference")}
             value={form.paymentReference}
             onChange={(v) => setForm((f) => ({ ...f, paymentReference: v }))}
-            placeholder="e.g. Zelle: billing@school.com"
+            placeholder={t("settings.payment_placeholder")}
           />
         </div>
 
@@ -130,7 +132,7 @@ export default function SuperAdminSettings() {
           disabled={save.isPending}
           className="w-full bg-primary text-primary-foreground rounded-2xl py-3 font-semibold text-sm disabled:opacity-50"
         >
-          {save.isPending ? "Saving..." : "Save Settings"}
+          {save.isPending ? t("settings.saving") : t("settings.save")}
         </button>
       </div>
     </div>

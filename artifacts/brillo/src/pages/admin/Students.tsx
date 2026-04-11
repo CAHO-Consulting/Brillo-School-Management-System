@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ageLabel, fmtDate } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
-import { Search, Users } from "lucide-react";
+import { Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { useI18n } from "@/lib/i18n";
 
 export default function AdminStudents() {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [classroomFilter, setClassroomFilter] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
@@ -44,7 +46,7 @@ export default function AdminStudents() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search students..."
+              placeholder={t("students.search")}
               className="w-full bg-muted border border-border rounded-2xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
@@ -56,7 +58,7 @@ export default function AdminStudents() {
               onClick={() => setClassroomFilter("")}
               className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${!classroomFilter ? "bg-primary text-primary-foreground border-primary" : "bg-muted border-border text-muted-foreground"}`}
             >
-              All
+              {t("students.all")}
             </button>
             {classrooms.map((c: any) => (
               <button
@@ -71,7 +73,11 @@ export default function AdminStudents() {
         )}
 
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs text-muted-foreground">{filtered.length} student{filtered.length !== 1 ? "s" : ""}</span>
+          <span className="text-xs text-muted-foreground">
+            {filtered.length === 1
+              ? t("students.count_one")
+              : t("students.count_many", { count: filtered.length })}
+          </span>
         </div>
 
         {isLoading ? (
@@ -102,7 +108,7 @@ export default function AdminStudents() {
             ))}
           </div>
         ) : (
-          <EmptyState type="students" message="No students found" />
+          <EmptyState type="students" message={t("students.no_students")} />
         )}
       </div>
     </div>
@@ -110,6 +116,8 @@ export default function AdminStudents() {
 }
 
 function StudentDetail({ student, onBack }: { student: any; onBack: () => void }) {
+  const { t } = useI18n();
+
   const { data: profile } = useQuery({
     queryKey: ["/api/students/profile", student.id],
     queryFn: async () => {
@@ -121,8 +129,8 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
-        <button onClick={onBack} className="text-primary text-sm font-medium">Back</button>
-        <span className="font-semibold text-sm text-foreground flex-1 text-center">Student Profile</span>
+        <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
+        <span className="font-semibold text-sm text-foreground flex-1 text-center">{t("students.profile")}</span>
         <div className="w-10" />
       </div>
       <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 max-w-4xl">
@@ -133,13 +141,13 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
               {student.firstName} {student.lastName}
             </div>
             <div className="text-sm text-muted-foreground">{student.classroomName}</div>
-            <div className="text-xs text-muted-foreground">{ageLabel(student.dateOfBirth)} · DOB {fmtDate(student.dateOfBirth)}</div>
+            <div className="text-xs text-muted-foreground">{ageLabel(student.dateOfBirth)} · {t("students.dob")} {fmtDate(student.dateOfBirth)}</div>
           </div>
         </div>
 
         {profile?.parents && profile.parents.length > 0 && (
           <section>
-            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Parents / Guardians</h3>
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.parents_guardians")}</h3>
             <div className="space-y-2">
               {profile.parents.map((p: any, i: number) => (
                 <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
@@ -156,7 +164,7 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
 
         {profile?.authorizedPickups && profile.authorizedPickups.length > 0 && (
           <section>
-            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Authorized Pickups</h3>
+            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.authorized_pickups")}</h3>
             <div className="space-y-2">
               {profile.authorizedPickups.map((p: any, i: number) => (
                 <div key={i} className="bg-card border border-card-border rounded-2xl p-3">
@@ -170,14 +178,14 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
 
         {student.allergies && (
           <div className="bg-destructive/10 border border-destructive/20 rounded-2xl p-3">
-            <div className="text-xs font-semibold text-destructive mb-1">Allergies</div>
+            <div className="text-xs font-semibold text-destructive mb-1">{t("students.allergies")}</div>
             <div className="text-sm text-foreground">{student.allergies}</div>
           </div>
         )}
 
         {student.medicalNotes && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
-            <div className="text-xs font-semibold text-amber-700 mb-1">Medical Notes</div>
+            <div className="text-xs font-semibold text-amber-700 mb-1">{t("students.medical_notes")}</div>
             <div className="text-sm text-foreground">{student.medicalNotes}</div>
           </div>
         )}

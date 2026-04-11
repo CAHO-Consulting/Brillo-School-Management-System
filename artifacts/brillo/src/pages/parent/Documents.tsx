@@ -3,8 +3,10 @@ import { fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { useI18n } from "@/lib/i18n";
 
-const PARENT_STUDENT_ID = 1; // Luna
+const PARENT_STUDENT_ID = 1;
+const STUDENT_NAME = "Luna";
 
 function docStatus(expirationDate: string | null): string {
   if (!expirationDate) return "valid";
@@ -17,6 +19,8 @@ function docStatus(expirationDate: string | null): string {
 }
 
 export default function ParentDocuments() {
+  const { t } = useI18n();
+
   const { data: documents, isLoading } = useQuery({
     queryKey: ["/api/documents", "student", PARENT_STUDENT_ID],
     queryFn: async () => {
@@ -28,7 +32,9 @@ export default function ParentDocuments() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
-        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Luna's Documents</h2>
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">
+          {t("docs.childs_documents", { name: STUDENT_NAME })}
+        </h2>
 
         {isLoading ? (
           <div className="space-y-3">
@@ -53,9 +59,9 @@ export default function ParentDocuments() {
                       <StatusBadge status={docStatus(doc.expirationDate)} />
                     </div>
                     <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-                      <span>Uploaded {fmtDate(doc.uploadDate)}</span>
+                      <span>{t("common.uploaded", { date: fmtDate(doc.uploadDate) })}</span>
                       {doc.expirationDate && (
-                        <span>Expires {fmtDate(doc.expirationDate)}</span>
+                        <span>{t("common.expires", { date: fmtDate(doc.expirationDate) })}</span>
                       )}
                     </div>
                   </div>
@@ -64,7 +70,7 @@ export default function ParentDocuments() {
             ))}
           </div>
         ) : (
-          <EmptyState type="documents" message="No documents on file" />
+          <EmptyState type="documents" message={t("docs.no_documents")} />
         )}
       </div>
     </div>

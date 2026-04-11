@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { fmtCurrency, fmtTimestampFull } from "@/lib/fmt";
 import { Users, Clock, FileWarning, DollarSign, BookOpen } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export default function AdminDashboard() {
+  const { t, lang } = useI18n();
+
   const { data: stats, isLoading } = useQuery({
     queryKey: ["/api/dashboard"],
     queryFn: async () => {
@@ -12,52 +15,58 @@ export default function AdminDashboard() {
     refetchInterval: 30000,
   });
 
+  const locale = lang === "es" ? "es-MX" : "en-US";
+
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 md:space-y-6 max-w-6xl">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
-            Today's Overview
+            {t("dashboard.title")}
           </h1>
-          <div className="text-xs text-muted-foreground">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
+          <div className="text-xs text-muted-foreground">
+            {new Date().toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" })}
+          </div>
         </div>
 
-        {/* Key Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <StatCard
             icon={<Users className="w-5 h-5 text-secondary" />}
-            label="Checked In"
+            label={t("dashboard.checked_in")}
             value={isLoading ? "—" : String(stats?.totalCheckedIn ?? 0)}
-            sub="students present"
+            sub={t("dashboard.students_present")}
             bg="bg-secondary/20"
           />
           <StatCard
             icon={<Clock className="w-5 h-5 text-primary" />}
-            label="Staff Clocked In"
+            label={t("dashboard.staff_clocked_in")}
             value={isLoading ? "—" : String(stats?.staffClockedIn ?? 0)}
-            sub="staff on site"
+            sub={t("dashboard.staff_on_site")}
             bg="bg-primary/20"
           />
           <StatCard
             icon={<DollarSign className="w-5 h-5 text-amber-600" />}
-            label="Unpaid Invoices"
+            label={t("dashboard.unpaid_invoices")}
             value={isLoading ? "—" : fmtCurrency(stats?.unpaidInvoicesTotalCents ?? 0)}
-            sub={`${stats?.unpaidInvoicesCount ?? 0} invoice(s)`}
+            sub={
+              (stats?.unpaidInvoicesCount ?? 0) === 1
+                ? t("dashboard.invoice_count_one")
+                : t("dashboard.invoice_count_many", { count: stats?.unpaidInvoicesCount ?? 0 })
+            }
             bg="bg-amber-100"
           />
           <StatCard
             icon={<FileWarning className="w-5 h-5 text-destructive" />}
-            label="Expiring Docs"
+            label={t("dashboard.expiring_docs")}
             value={isLoading ? "—" : String(stats?.pendingDocumentExpirations ?? 0)}
-            sub="in next 30 days"
+            sub={t("dashboard.in_next_30")}
             bg="bg-destructive/20"
           />
         </div>
 
-        {/* Classroom Occupancy */}
         {stats?.classroomOccupancy && (
           <section>
-            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Classroom Occupancy</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("dashboard.classroom_occupancy")}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {stats.classroomOccupancy.map((room: any) => (
                 <div key={room.classroomId} className="bg-card border border-card-border rounded-2xl px-4 py-3 shadow-xs">
@@ -77,10 +86,9 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Recent Activity */}
         {stats?.recentActivity && stats.recentActivity.length > 0 && (
           <section>
-            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Recent Activity</h2>
+            <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("dashboard.recent_activity")}</h2>
             <div className="space-y-2">
               {stats.recentActivity.slice(0, 3).map((post: any) => (
                 <div key={post.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
