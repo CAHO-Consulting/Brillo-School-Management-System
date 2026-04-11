@@ -233,8 +233,15 @@ router.get("/infant-logs/classroom/:classroomId", async (req, res): Promise<void
 
 // Create infant log
 router.post("/infant-logs", async (req, res): Promise<void> => {
-  const { studentId, staffId, logType, feedAmount, feedType, notes, mood } = req.body;
+  const { studentId, staffId, logType, feedAmount, feedType, diaperType, napDurationMinutes, notes, mood } = req.body;
   if (!studentId || !staffId || !logType) { res.status(400).json({ error: "studentId, staffId, logType required" }); return; }
+
+  let napStart: Date | null = null;
+  let napEnd: Date | null = null;
+  if (logType === "nap" && napDurationMinutes) {
+    napEnd = new Date();
+    napStart = new Date(napEnd.getTime() - Number(napDurationMinutes) * 60000);
+  }
 
   const [log] = await db.insert(infantLogsTable).values({
     studentId,
@@ -242,6 +249,9 @@ router.post("/infant-logs", async (req, res): Promise<void> => {
     logType,
     feedingAmountMl: feedAmount ? Number(feedAmount) : null,
     feedingType: feedType ?? null,
+    diaperType: diaperType ?? null,
+    napStart: napStart ?? undefined,
+    napEnd: napEnd ?? undefined,
     healthNote: notes ?? mood ?? null,
   }).returning();
 
