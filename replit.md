@@ -92,6 +92,15 @@ After `TRUNCATE ... RESTART IDENTITY CASCADE`, IDs reset to:
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
+## Functional Rules
+
+- **Photo privacy**: Parent feed only returns posts tagged with their child
+- **Audit logging**: Clock record edits write to `audit_log` table
+- **Document expiration alerts**: Admin dashboard shows expiring/expired documents
+- **Late pickup fee auto-creation**: Checkout compares time against `closingHour` + `latePickupGraceMinutes`; creates invoice with "Late Pickup Fee" line item if late; idempotent (max one fee per student per day)
+- **Photo expiration cleanup job**: `setInterval` runs every hour on server startup; nulls out `photoUrl` on activity posts where `photoExpiresAt < now()`
+- **Elevated teacher message scope**: `POST /messages` validates elevated teachers can only message parents whose children are in their assigned classroom; returns 403 if out-of-scope or no classroom assignment
+
 ## Important Notes
 
 - No auth — role switcher in header dropdown only
@@ -99,3 +108,4 @@ After `TRUNCATE ... RESTART IDENTITY CASCADE`, IDs reset to:
 - API server runs at port 8080, proxied to port 80 at `/api/`
 - After any API changes: run `cd artifacts/api-server && pnpm run build`, then restart the "artifacts/api-server: API Server" workflow, then call `/api/seed`
 - Seed uses TRUNCATE RESTART IDENTITY CASCADE to reset all IDs to 1 on every seed
+- `closingHour` in schools table controls late fee cutoff (default 18 = 6 PM, validated 0-23)

@@ -16,6 +16,7 @@ router.get("/school/settings", async (_req, res): Promise<void> => {
     timezone: school.timezone,
     photoRetentionHours: school.photoRetentionHours,
     latePickupGraceMinutes: school.latePickupGraceMinutes,
+    closingHour: school.closingHour,
     paymentReference: school.paymentReference ?? null,
   });
 });
@@ -24,15 +25,17 @@ router.patch("/school/settings", async (req, res): Promise<void> => {
   const parsed = UpdateSchoolSettingsBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  const updateData: any = {};
+  if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
+  if (parsed.data.address !== undefined) updateData.address = parsed.data.address;
+  if (parsed.data.timezone !== undefined) updateData.timezone = parsed.data.timezone;
+  if (parsed.data.photoRetentionHours !== undefined) updateData.photoRetentionHours = parsed.data.photoRetentionHours;
+  if (parsed.data.latePickupGraceMinutes !== undefined) updateData.latePickupGraceMinutes = parsed.data.latePickupGraceMinutes;
+  if (parsed.data.closingHour !== undefined) updateData.closingHour = parsed.data.closingHour;
+  if (parsed.data.paymentReference !== undefined) updateData.paymentReference = parsed.data.paymentReference ?? null;
+
   const [school] = await db.update(schoolsTable)
-    .set({
-      name: parsed.data.name,
-      address: parsed.data.address,
-      timezone: parsed.data.timezone,
-      photoRetentionHours: parsed.data.photoRetentionHours,
-      latePickupGraceMinutes: parsed.data.latePickupGraceMinutes,
-      paymentReference: parsed.data.paymentReference ?? null,
-    })
+    .set(updateData)
     .returning();
 
   res.json({
@@ -42,6 +45,7 @@ router.patch("/school/settings", async (req, res): Promise<void> => {
     timezone: school.timezone,
     photoRetentionHours: school.photoRetentionHours,
     latePickupGraceMinutes: school.latePickupGraceMinutes,
+    closingHour: school.closingHour,
     paymentReference: school.paymentReference ?? null,
   });
 });

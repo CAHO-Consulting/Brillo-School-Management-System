@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, attendanceTable, studentsTable } from "@workspace/db";
+import { db, attendanceTable, studentsTable, schoolsTable, feePlansTable, invoicesTable, invoiceLineItemsTable } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -19,7 +20,66 @@ function mapRecord(att: any, student: any) {
     pickupPerson: att?.pickupPerson ?? null,
     pickupAuthorized: att?.pickupAuthorized ?? null,
     absenceReason: att?.absenceReason ?? null,
+    latePickupFeeCents: null as number | null,
   };
+}
+
+async function checkAndCreateLatePickupFee(studentId: number, checkOutTime: Date): Promise<number | null> {
+  const [school] = await db.select().from(schoolsTable).limit(1 as any);
+  if (!school) return null;
+
+  const closingHour = school.closingHour ?? 18;
+  const graceMinutes = school.latePickupGraceMinutes ?? 10;
+
+  const closingTime = new Date(checkOutTime);
+  closingTime.setHours(closingHour, 0, 0, 0);
+
+  const graceDeadline = new Date(closingTime.getTime() + graceMinutes * 60 * 1000);
+
+  if (checkOutTime <= graceDeadline) return null;
+
+  const todayStr = checkOutTime.toISOString().slice(0, 10);
+
+  const existingFee = await db.select().from(invoiceLineItemsTable)
+    .innerJoin(invoicesTable, eq(invoiceLineItemsTable.invoiceId, invoicesTable.id))
+    .where(and(
+      eq(invoicesTable.studentId, studentId),
+      eq(invoicesTable.issuedDate, todayStr),
+      eq(invoiceLineItemsTable.lineType, "fee"),
+      sql`${invoiceLineItemsTable.description} LIKE 'Late Pickup Fee%'`
+    ))
+    .limit(1 as any);
+
+  if (existingFee.length > 0) {
+    logger.info({ studentId, date: todayStr }, "Late pickup fee already exists for today, skipping");
+    return null;
+  }
+
+  const [lateFeePlan] = await db.select().from(feePlansTable)
+    .where(eq(feePlansTable.name, "Late Pickup Fee"));
+
+  const feeCents = lateFeePlan?.amountCents ?? 2500;
+
+  const dueDateStr = new Date(checkOutTime.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  const [invoice] = await db.insert(invoicesTable).values({
+    studentId,
+    issuedDate: todayStr,
+    dueDate: dueDateStr,
+    status: "due",
+    totalCents: feeCents,
+  }).returning();
+
+  await db.insert(invoiceLineItemsTable).values({
+    invoiceId: invoice.id,
+    description: `Late Pickup Fee – ${todayStr}`,
+    amountCents: feeCents,
+    lineType: "fee",
+  });
+
+  logger.info({ studentId, invoiceId: invoice.id, feeCents }, "Late pickup fee auto-created");
+
+  return feeCents;
 }
 
 // Check-in (both /check-in and /checkin)
@@ -52,13 +112,24 @@ async function handleCheckOut(req: any, res: any): Promise<void> {
   const { studentId, pickupPerson, pickupAuthorized } = req.body;
   if (!studentId) { res.status(400).json({ error: "studentId required" }); return; }
   const today = new Date().toISOString().slice(0, 10);
+  const checkOutTime = new Date();
   const [record] = await db.update(attendanceTable)
-    .set({ checkOutTime: new Date(), pickupPerson: pickupPerson ?? null, pickupAuthorized: pickupAuthorized ?? false })
+    .set({ checkOutTime, pickupPerson: pickupPerson ?? null, pickupAuthorized: pickupAuthorized ?? false })
     .where(and(eq(attendanceTable.studentId, studentId), eq(attendanceTable.date, today)))
     .returning();
   if (!record) { res.status(404).json({ error: "No check-in record found for today" }); return; }
   const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, studentId));
-  res.json(mapRecord(record, student));
+
+  let latePickupFeeCents: number | null = null;
+  try {
+    latePickupFeeCents = await checkAndCreateLatePickupFee(studentId, checkOutTime);
+  } catch (err) {
+    logger.error({ err, studentId }, "Failed to create late pickup fee");
+  }
+
+  const result = mapRecord(record, student);
+  result.latePickupFeeCents = latePickupFeeCents;
+  res.json(result);
 }
 
 router.post("/attendance/check-out", handleCheckOut);

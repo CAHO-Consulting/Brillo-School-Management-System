@@ -9,6 +9,7 @@ export const schoolsTable = pgTable("schools", {
   timezone: text("timezone").notNull().default("America/Chicago"),
   photoRetentionHours: integer("photo_retention_hours").notNull().default(48),
   latePickupGraceMinutes: integer("late_pickup_grace_minutes").notNull().default(10),
+  closingHour: integer("closing_hour").notNull().default(18),
   paymentReference: text("payment_reference"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

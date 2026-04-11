@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db, messagesTable, announcementsTable, staffTable, parentsTable, studentsTable, studentParentsTable } from "@workspace/db";
-import { eq, and, or, sql } from "drizzle-orm";
+import { eq, and, or, sql, inArray } from "drizzle-orm";
 import { SendMessageBody, SendAnnouncementBody } from "@workspace/api-zod";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -91,6 +92,34 @@ router.get("/messages/:userId", async (req, res): Promise<void> => {
 router.post("/messages", async (req, res): Promise<void> => {
   const parsed = SendMessageBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  if (parsed.data.senderType === "staff" && parsed.data.recipientType === "parent") {
+    const [sender] = await db.select().from(staffTable).where(eq(staffTable.id, parsed.data.senderId));
+    if (sender && sender.role === "elevated_teacher") {
+      if (!sender.classroomId) {
+        res.status(403).json({ error: "Elevated teacher has no classroom assignment" });
+        return;
+      }
+      const classroomStudents = await db.select({ id: studentsTable.id })
+        .from(studentsTable)
+        .where(eq(studentsTable.classroomId, sender.classroomId));
+      const classroomStudentIds = classroomStudents.map(s => s.id);
+
+      let parentInScope = false;
+      if (classroomStudentIds.length > 0) {
+        const parentLinks = await db.select({ parentId: studentParentsTable.parentId })
+          .from(studentParentsTable)
+          .where(inArray(studentParentsTable.studentId, classroomStudentIds));
+        parentInScope = parentLinks.some(l => l.parentId === parsed.data.recipientId);
+      }
+
+      if (!parentInScope) {
+        logger.warn({ senderId: parsed.data.senderId, recipientId: parsed.data.recipientId }, "Elevated teacher attempted to message parent outside classroom scope");
+        res.status(403).json({ error: "You can only message parents of students in your classroom" });
+        return;
+      }
+    }
+  }
 
   const [msg] = await db.insert(messagesTable).values({
     senderId: parsed.data.senderId,

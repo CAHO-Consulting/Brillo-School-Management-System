@@ -32,8 +32,10 @@ export function BottomSheet({
         <DrawerHeader className="px-5 pb-2 pt-1 flex items-start justify-between">
           <div>
             <DrawerTitle className="text-base font-bold text-foreground">{title}</DrawerTitle>
-            {description && (
+            {description ? (
               <DrawerDescription className="text-xs text-muted-foreground mt-0.5">{description}</DrawerDescription>
+            ) : (
+              <DrawerDescription className="sr-only">{title}</DrawerDescription>
             )}
           </div>
           <DrawerClose className="rounded-full p-1.5 hover:bg-muted transition-colors -mt-0.5">
