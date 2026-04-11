@@ -42,7 +42,7 @@ export default function InfantLogs() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl">
         <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-4">Today's Infant Logs</h2>
 
         {isLoading ? (

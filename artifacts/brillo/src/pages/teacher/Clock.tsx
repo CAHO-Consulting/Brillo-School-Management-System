@@ -80,7 +80,7 @@ export default function TeacherClock() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
         {/* Clock status card */}
         <div className={`rounded-2xl p-6 mb-4 text-center ${isClockedIn ? "bg-secondary/15" : "bg-muted"}`}>
           <div className={`text-4xl font-bold mb-1 ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}

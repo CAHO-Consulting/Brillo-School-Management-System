@@ -41,7 +41,7 @@ export default function AdminStaff() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-6xl">
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
@@ -65,7 +65,7 @@ export default function AdminStaff() {
             ))}
           </div>
         ) : filtered.length > 0 ? (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {filtered.map((member: any, i: number) => (
               <StaffCard
                 key={member.id}

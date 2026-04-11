@@ -40,7 +40,7 @@ export default function ParentFeed() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4 space-y-5">
+      <div className="px-4 md:px-6 py-4 md:py-6 space-y-5 max-w-4xl">
 
         {announcements && announcements.length > 0 && (
           <section>
@@ -68,7 +68,7 @@ export default function ParentFeed() {
         {infantLogs && infantLogs.length > 0 && (
           <section>
             <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Today's Log — Luna</h2>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
               {infantLogs.map((log: any) => (
                 <InfantLogCard key={log.id} log={log} />
               ))}

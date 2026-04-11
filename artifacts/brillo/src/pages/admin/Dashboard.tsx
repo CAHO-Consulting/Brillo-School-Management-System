@@ -14,7 +14,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4 space-y-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 md:space-y-6 max-w-6xl">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
             Today's Overview
@@ -23,7 +23,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Key Stats */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <StatCard
             icon={<Users className="w-5 h-5 text-secondary" />}
             label="Checked In"
@@ -58,7 +58,7 @@ export default function AdminDashboard() {
         {stats?.classroomOccupancy && (
           <section>
             <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">Classroom Occupancy</h2>
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {stats.classroomOccupancy.map((room: any) => (
                 <div key={room.classroomId} className="bg-card border border-card-border rounded-2xl px-4 py-3 shadow-xs">
                   <div className="flex items-center justify-between mb-2">

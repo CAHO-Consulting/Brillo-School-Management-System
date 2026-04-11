@@ -77,9 +77,9 @@ export default function TeacherAttendance() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl">
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="grid grid-cols-3 gap-2 md:gap-3 mb-4">
           <StatPill label="Present" value={checkedIn.length} color="bg-secondary/15 text-secondary" />
           <StatPill label="Not Arrived" value={notYet.length} color="bg-amber-100 text-amber-700" />
           <StatPill label="Departed" value={checkedOut.length} color="bg-muted text-muted-foreground" />
@@ -103,7 +103,7 @@ export default function TeacherAttendance() {
             ))}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {filtered.map((record: any, i: number) => (
               <AttendanceCard
                 key={record.studentId}

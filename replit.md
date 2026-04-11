@@ -25,6 +25,13 @@ Full-stack Montessori school management app for Sunrise Montessori, Austin TX. B
 - `artifacts/api-server` — Express REST API on port 8080 (proxied to port 80 at `/api/`)
 - `artifacts/brillo` — React + Vite frontend on port 24690 (proxied to port 80 at `/`)
 
+### Responsive Layout
+- **Desktop** (≥768px): Full-width layout with sidebar navigation, top header with page title, no bottom nav
+- **Mobile** (<768px): Centered 430px-max container with bottom nav, mobile header with brillo branding
+- Hook: `useIsDesktop()` in `src/hooks/useMediaQuery.ts`
+- Components: `Shell` (responsive wrapper), `Sidebar` (desktop nav), `BottomNav` (mobile nav)
+- All pages use `md:px-6 md:py-6` responsive padding and `max-w-*` content constraints
+
 ### Design System
 - Fonts: Fraunces (serif brand), DM Sans (body)
 - Colors: iOS-style light gray bg (`240 6% 97%`), white cards, terracotta primary (`16 80% 46%`), sage green (`152 45% 40%`)

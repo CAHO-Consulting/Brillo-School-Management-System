@@ -37,7 +37,7 @@ export default function AdminStudents() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-6xl">
         <div className="flex items-center gap-2 mb-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -81,7 +81,7 @@ export default function AdminStudents() {
             ))}
           </div>
         ) : filtered.length > 0 ? (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {filtered.map((s: any, i: number) => (
               <button
                 key={s.id}
@@ -125,7 +125,7 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
         <span className="font-semibold text-sm text-foreground flex-1 text-center">Student Profile</span>
         <div className="w-10" />
       </div>
-      <div className="px-4 py-4 space-y-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 max-w-4xl">
         <div className="flex items-center gap-4">
           <Avatar firstName={student.firstName} lastName={student.lastName} size="lg" />
           <div>

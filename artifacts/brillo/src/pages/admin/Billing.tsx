@@ -44,9 +44,9 @@ export default function AdminBilling() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl">
         {/* Summary */}
-        <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
             <div className="text-xs text-amber-700 font-medium">Due</div>
             <div className="text-xl font-bold text-amber-900" style={{ fontFamily: "Fraunces, serif" }}>

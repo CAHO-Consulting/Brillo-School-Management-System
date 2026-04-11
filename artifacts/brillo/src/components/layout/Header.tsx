@@ -2,23 +2,35 @@ import { useRole, ROLES, type Role } from "@/lib/role";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useIsDesktop } from "@/hooks/useMediaQuery";
 
 export function Header() {
   const { role, setRole, info } = useRole();
   const [open, setOpen] = useState(false);
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+  const isDesktop = useIsDesktop();
 
   return (
-    <header className="sticky top-0 z-50 bg-card border-b border-border px-4 pt-12 pb-3 flex items-center justify-between">
-      <div>
-        <span
-          className="text-xl font-semibold text-primary"
-          style={{ fontFamily: "Fraunces, serif", letterSpacing: "-0.02em" }}
-        >
-          brillo
-        </span>
-        <div className="text-xs text-muted-foreground mt-0.5">Sunrise Montessori, Austin TX</div>
-      </div>
+    <header
+      className={`sticky top-0 z-50 bg-card border-b border-border flex items-center justify-between ${
+        isDesktop ? "px-6 py-3" : "px-4 pt-12 pb-3"
+      }`}
+    >
+      {isDesktop ? (
+        <div>
+          <h1 className="text-lg font-semibold text-foreground">{getPageTitle(role, location)}</h1>
+        </div>
+      ) : (
+        <div>
+          <span
+            className="text-xl font-semibold text-primary"
+            style={{ fontFamily: "Fraunces, serif", letterSpacing: "-0.02em" }}
+          >
+            brillo
+          </span>
+          <div className="text-xs text-muted-foreground mt-0.5">Sunrise Montessori, Austin TX</div>
+        </div>
+      )}
 
       <div className="relative">
         <button
@@ -50,4 +62,18 @@ export function Header() {
       )}
     </header>
   );
+}
+
+function getPageTitle(role: string, location: string): string {
+  const path = location || "/";
+  
+  const titles: Record<string, Record<string, string>> = {
+    parent: { "/": "Feed", "/messages": "Messages", "/billing": "Billing", "/documents": "Documents" },
+    teacher: { "/": "Attendance", "/attendance": "Attendance", "/infant-logs": "Infant Logs", "/activity": "Activity", "/clock": "Clock In/Out" },
+    elevated_teacher: { "/": "Attendance", "/attendance": "Attendance", "/infant-logs": "Infant Logs", "/activity": "Activity", "/messages": "Messages", "/clock": "Clock In/Out" },
+    admin: { "/": "Dashboard", "/students": "Students", "/staff": "Staff", "/billing": "Billing", "/documents": "Documents" },
+    super_admin: { "/": "Dashboard", "/students": "Students", "/staff": "Staff", "/billing": "Billing", "/settings": "Settings" },
+  };
+
+  return titles[role]?.[path] || "Brillo";
 }

@@ -62,7 +62,7 @@ export default function SuperAdminSettings() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 py-4 space-y-4">
+      <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 max-w-4xl">
         <div className="flex items-center gap-2 mb-2">
           <Settings className="w-4 h-4 text-primary" />
           <h2 className="text-sm font-semibold text-foreground">School Settings</h2>

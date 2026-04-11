@@ -5,6 +5,8 @@ import { RoleProvider, useRole } from "@/lib/role";
 import { Shell } from "@/components/layout/Shell";
 import { Header } from "@/components/layout/Header";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { Sidebar } from "@/components/layout/Sidebar";
+import { useIsDesktop } from "@/hooks/useMediaQuery";
 
 import ParentFeed from "@/pages/parent/Feed";
 import ParentMessages from "@/pages/parent/Messages";
@@ -100,6 +102,24 @@ function AppRoutes() {
 }
 
 function AppContent() {
+  const isDesktop = useIsDesktop();
+
+  if (isDesktop) {
+    return (
+      <Shell>
+        <div className="flex flex-1 min-h-screen">
+          <Sidebar />
+          <div className="flex-1 flex flex-col min-h-screen">
+            <Header />
+            <main className="flex-1 flex flex-col overflow-auto">
+              <AppRoutes />
+            </main>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
   return (
     <Shell>
       <Header />
