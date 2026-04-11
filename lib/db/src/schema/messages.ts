@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -22,5 +22,37 @@ export const announcementsTable = pgTable("announcements", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ── Group conversations (teacher ↔ all parents of a student) ────────
+
+export const conversationsTable = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  studentId: integer("student_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const conversationParticipantsTable = pgTable(
+  "conversation_participants",
+  {
+    conversationId: integer("conversation_id").notNull(),
+    participantId: integer("participant_id").notNull(),
+    participantType: text("participant_type").notNull(), // staff | parent
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.participantId, t.participantType] })],
+);
+
+export const conversationMessagesTable = pgTable("conversation_messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull(),
+  senderId: integer("sender_id").notNull(),
+  senderType: text("sender_type").notNull(), // staff | parent
+  content: text("content").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Message = typeof messagesTable.$inferSelect;
 export type Announcement = typeof announcementsTable.$inferSelect;
+export type Conversation = typeof conversationsTable.$inferSelect;
+export type ConversationParticipant = typeof conversationParticipantsTable.$inferSelect;
+export type ConversationMessage = typeof conversationMessagesTable.$inferSelect;

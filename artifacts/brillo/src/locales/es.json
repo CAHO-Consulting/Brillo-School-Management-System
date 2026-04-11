@@ -199,6 +199,10 @@
   "messages.role_lead_teacher": "Maestra Titular",
   "messages.role_admin": "Admin",
   "messages.administration": "Administración",
+  "messages.about": "Sobre",
+  "messages.group_conversation": "Conversación Grupal",
+  "messages.select_student": "Seleccionar Estudiante",
+  "messages.re_student": "re: {name}",
 
   "attendance.title": "Asistencia",
   "attendance.present": "Presentes",

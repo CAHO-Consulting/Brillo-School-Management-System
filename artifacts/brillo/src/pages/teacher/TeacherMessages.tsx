@@ -1,8 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
-import { Send, PenSquare, Search } from "lucide-react";
+import { Send, PenSquare, Users } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { BottomSheet } from "@/components/BottomSheet";
 import { FAB } from "@/components/FAB";
@@ -12,7 +12,37 @@ import { useRole } from "@/lib/role";
 
 const STAFF_IDS: Record<string, number> = { elevated_teacher: 3 };
 const CLASSROOM_IDS: Record<string, number> = { elevated_teacher: 3 };
-const STAFF_TYPE = "staff";
+
+/* ── Types ─────────────────────────────────────────────────────────── */
+
+type Participant = { id: number; type: string; name: string };
+
+type ConversationSummary = {
+  id: number;
+  studentId: number;
+  studentName: string;
+  lastMessage: string | null;
+  lastMessageAt: string;
+  unreadCount: number;
+  participants: Participant[];
+};
+
+type ConvMessage = {
+  id: number;
+  conversationId: number;
+  senderId: number;
+  senderType: string;
+  senderName: string;
+  content: string;
+  sentAt: string;
+};
+
+type ClassroomStudent = {
+  studentId: number;
+  studentFirstName: string;
+  studentLastName: string;
+  parents: { id: number; firstName: string; lastName: string; relationship: string | null }[];
+};
 
 /* ── Main page ────────────────────────────────────────────────────── */
 
@@ -21,30 +51,51 @@ export default function TeacherMessages() {
   const { role } = useRole();
   const staffId = STAFF_IDS[role] ?? 3;
   const classroomId = CLASSROOM_IDS[role] ?? 3;
-  const [activeThread, setActiveThread] = useState<any | null>(null);
+  const [activeConv, setActiveConv] = useState<ConversationSummary | null>(null);
   const [composing, setComposing] = useState(false);
+  const qc = useQueryClient();
 
-  const { data: threads, isLoading } = useQuery({
-    queryKey: ["/api/messages/threads", staffId, STAFF_TYPE],
+  const { data: conversations, isLoading } = useQuery({
+    queryKey: ["/api/conversations", staffId, "staff"],
     queryFn: async () => {
-      const res = await fetch(`/api/messages/${staffId}?userType=${STAFF_TYPE}`);
-      return res.json() as Promise<any[]>;
+      const res = await fetch(`/api/conversations?userId=${staffId}&userType=staff`);
+      return res.json() as Promise<ConversationSummary[]>;
     },
     refetchInterval: 10000,
   });
 
-  function openThread(recipientId: number, recipientType: string, recipientName: string, studentName?: string) {
+  function openConversation(conv: ConversationSummary) {
     setComposing(false);
-    setActiveThread({ recipientId, recipientType, recipientName, studentName });
+    setActiveConv(conv);
   }
 
-  if (activeThread) {
+  const createConversation = useMutation({
+    mutationFn: async ({ studentId }: { studentId: number }) => {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId, studentId }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json() as Promise<{ id: number; existing: boolean }>;
+    },
+    onSuccess: async (data) => {
+      setComposing(false);
+      await qc.invalidateQueries({ queryKey: ["/api/conversations", staffId, "staff"] });
+      const fresh = await fetch(`/api/conversations?userId=${staffId}&userType=staff`).then((r) => r.json()) as ConversationSummary[];
+      const conv = fresh.find((c) => c.id === data.id);
+      if (conv) setActiveConv(conv);
+    },
+    onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
+  });
+
+  if (activeConv) {
     return (
-      <ThreadView
-        thread={activeThread}
+      <ConversationView
+        conversation={activeConv}
         senderId={staffId}
-        senderType={STAFF_TYPE}
-        onBack={() => setActiveThread(null)}
+        senderType="staff"
+        onBack={() => { setActiveConv(null); qc.invalidateQueries({ queryKey: ["/api/conversations", staffId, "staff"] }); }}
       />
     );
   }
@@ -52,68 +103,74 @@ export default function TeacherMessages() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
-
         <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">
           {t("messages.title")}
         </h2>
 
-        {/* Thread list */}
         {isLoading ? (
           <div className="space-y-3">
             {[...Array(3)].map((_, i) => (
               <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-16" />
             ))}
           </div>
-        ) : threads && threads.length > 0 ? (
+        ) : conversations && conversations.length > 0 ? (
           <div className="space-y-2">
-            {threads.map((thread: any, i: number) => (
-              <button
-                key={`${thread.recipientId}-${thread.recipientType}`}
-                onClick={() => openThread(thread.recipientId, thread.recipientType, thread.recipientName, thread.studentName)}
-                className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <Avatar
-                    firstName={thread.recipientName?.split(" ")[0] ?? "?"}
-                    lastName={thread.recipientName?.split(" ")[1] ?? "?"}
-                    colorIndex={i}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm text-foreground">{thread.recipientName}</span>
-                      <span className="text-xs text-muted-foreground">{fmtTimestamp(thread.lastMessageAt)}</span>
+            {conversations.map((conv, i) => {
+              const parents = conv.participants.filter((p) => p.type === "parent");
+              const parentNames = parents.map((p) => p.name).join(", ");
+              return (
+                <button
+                  key={conv.id}
+                  onClick={() => openConversation(conv)}
+                  className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar
+                      firstName={conv.studentName.split(" ")[0] ?? "?"}
+                      lastName={conv.studentName.split(" ")[1] ?? "?"}
+                      colorIndex={i}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-sm text-foreground">{conv.studentName}</span>
+                          <Users className="w-3 h-3 text-muted-foreground" />
+                        </div>
+                        <span className="text-xs text-muted-foreground">{fmtTimestamp(conv.lastMessageAt)}</span>
+                      </div>
+                      {parentNames && (
+                        <div className="text-[11px] text-muted-foreground truncate">{parentNames}</div>
+                      )}
+                      <p className="text-sm text-muted-foreground truncate mt-0.5">
+                        {conv.lastMessage ?? t("messages.start_conversation")}
+                      </p>
                     </div>
-                    {thread.studentName && (
-                      <div className="text-[11px] text-secondary font-medium">{t("messages.parent_of", { name: thread.studentName })}</div>
+                    {conv.unreadCount > 0 && (
+                      <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold shrink-0">
+                        {conv.unreadCount > 9 ? "9+" : conv.unreadCount}
+                      </span>
                     )}
-                    <p className="text-sm text-muted-foreground truncate mt-0.5">{thread.lastMessage}</p>
                   </div>
-                  {thread.unreadCount > 0 && (
-                    <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold shrink-0">
-                      {thread.unreadCount}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         ) : (
           <EmptyState type="messages" message={t("messages.no_messages")} />
         )}
       </div>
 
-      {/* Compose sheet */}
+      {/* Compose sheet — student picker */}
       <BottomSheet
         open={composing}
         onOpenChange={setComposing}
-        title={t("messages.compose")}
+        title={t("messages.select_student")}
       >
-        <ComposeSheet
+        <StudentPickerSheet
           classroomId={classroomId}
-          existingThreads={threads ?? []}
-          onSelect={(recipientId, recipientName, studentName) =>
-            openThread(recipientId, "parent", recipientName, studentName)
-          }
+          existingConversations={conversations ?? []}
+          onSelect={(studentId) => createConversation.mutate({ studentId })}
+          isPending={createConversation.isPending}
         />
       </BottomSheet>
 
@@ -126,184 +183,117 @@ export default function TeacherMessages() {
   );
 }
 
-/* ── Compose sheet ────────────────────────────────────────────────── */
+/* ── Student picker for compose ────────────────────────────────────── */
 
-function ComposeSheet({ classroomId, existingThreads, onSelect }: {
+function StudentPickerSheet({ classroomId, existingConversations, onSelect, isPending }: {
   classroomId: number;
-  existingThreads: any[];
-  onSelect: (recipientId: number, recipientName: string, studentName: string) => void;
+  existingConversations: ConversationSummary[];
+  onSelect: (studentId: number) => void;
+  isPending: boolean;
 }) {
   const { t } = useI18n();
-  const [search, setSearch] = useState("");
+  const existingStudentIds = new Set(existingConversations.map((c) => c.studentId));
 
   const { data: contacts, isLoading } = useQuery({
     queryKey: ["/api/classroom/contacts", classroomId],
     queryFn: async () => {
       const res = await fetch(`/api/classroom/${classroomId}/contacts`);
-      return res.json() as Promise<{
-        studentId: number;
-        studentFirstName: string;
-        studentLastName: string;
-        parents: { id: number; firstName: string; lastName: string; relationship: string | null }[];
-      }[]>;
+      return res.json() as Promise<ClassroomStudent[]>;
     },
   });
-
-  const filtered = useMemo(() => {
-    if (!contacts) return [];
-    const q = search.toLowerCase();
-    return contacts
-      .map((c) => ({
-        ...c,
-        parents: c.parents.filter(
-          (p) =>
-            !q ||
-            `${p.firstName} ${p.lastName}`.toLowerCase().includes(q) ||
-            `${c.studentFirstName} ${c.studentLastName}`.toLowerCase().includes(q)
-        ),
-      }))
-      .filter((c) => c.parents.length > 0);
-  }, [contacts, search]);
-
-  const threadParentIds = new Set(
-    existingThreads
-      .filter((t) => t.recipientType === "parent")
-      .map((t) => t.recipientId)
-  );
 
   if (isLoading) {
     return (
       <div className="space-y-3 py-2">
-        {[...Array(4)].map((_, i) => (
+        {[...Array(3)].map((_, i) => (
           <div key={i} className="bg-muted rounded-2xl h-14 animate-pulse" />
         ))}
       </div>
     );
   }
 
+  if (!contacts || contacts.length === 0) {
+    return <p className="text-sm text-muted-foreground text-center py-4">{t("messages.no_contacts")}</p>;
+  }
+
   return (
-    <div className="space-y-3">
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("messages.contact_search")}
-          className="w-full bg-muted border border-border rounded-xl pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-          autoFocus
-        />
-      </div>
-
-      {/* Grouped contacts */}
-      {filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-4">{t("messages.no_contacts")}</p>
-      ) : (
-        <div className="space-y-4 max-h-72 overflow-y-auto">
-          {filtered.map((student) => (
-            <div key={student.studentId}>
-              {/* Student label */}
-              <div className="flex items-center gap-2 mb-1.5 px-1">
-                <span className="text-[10px] font-bold text-primary uppercase tracking-wider">
-                  {student.studentFirstName} {student.studentLastName}
-                </span>
-                <div className="flex-1 h-px bg-border" />
+    <div className="space-y-2 max-h-80 overflow-y-auto">
+      {contacts.map((student, i) => {
+        const hasConv = existingStudentIds.has(student.studentId);
+        const parentNames = student.parents.map((p) => `${p.firstName} ${p.lastName}`).join(", ");
+        return (
+          <button
+            key={student.studentId}
+            onClick={() => !isPending && onSelect(student.studentId)}
+            disabled={isPending}
+            className="w-full flex items-center gap-3 bg-card border border-card-border rounded-xl px-3 py-3 hover:bg-accent transition-colors text-left disabled:opacity-60"
+          >
+            <Avatar
+              firstName={student.studentFirstName}
+              lastName={student.studentLastName}
+              size="sm"
+              colorIndex={student.studentId}
+            />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-semibold text-foreground">
+                {student.studentFirstName} {student.studentLastName}
               </div>
-
-              {/* Parent rows */}
-              <div className="space-y-1">
-                {student.parents.map((parent, pi) => {
-                  const hasThread = threadParentIds.has(parent.id);
-                  return (
-                    <button
-                      key={parent.id}
-                      onClick={() =>
-                        onSelect(
-                          parent.id,
-                          `${parent.firstName} ${parent.lastName}`,
-                          `${student.studentFirstName} ${student.studentLastName}`
-                        )
-                      }
-                      className="w-full flex items-center gap-3 bg-card border border-card-border rounded-xl px-3 py-2.5 hover:bg-accent transition-colors text-left"
-                    >
-                      <Avatar
-                        firstName={parent.firstName}
-                        lastName={parent.lastName}
-                        size="sm"
-                        colorIndex={parent.id}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-semibold text-foreground">
-                          {parent.firstName} {parent.lastName}
-                        </div>
-                        {parent.relationship && (
-                          <div className="text-[11px] text-muted-foreground capitalize">{parent.relationship}</div>
-                        )}
-                      </div>
-                      {hasThread && (
-                        <span className="text-[10px] font-semibold text-secondary bg-secondary/15 px-2 py-0.5 rounded-full shrink-0">
-                          {t("messages.existing")}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              {parentNames && (
+                <div className="text-[11px] text-muted-foreground truncate">{parentNames}</div>
+              )}
             </div>
-          ))}
-        </div>
-      )}
+            {hasConv && (
+              <span className="text-[10px] font-semibold text-secondary bg-secondary/15 px-2 py-0.5 rounded-full shrink-0">
+                {t("messages.existing")}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-/* ── Thread view ──────────────────────────────────────────────────── */
+/* ── Conversation (group thread) view ──────────────────────────────── */
 
-function ThreadView({ thread, senderId, senderType, onBack }: {
-  thread: any; senderId: number; senderType: string; onBack: () => void;
+function ConversationView({ conversation, senderId, senderType, onBack }: {
+  conversation: ConversationSummary;
+  senderId: number;
+  senderType: string;
+  onBack: () => void;
 }) {
   const { t } = useI18n();
   const [text, setText] = useState("");
   const qc = useQueryClient();
 
-  const partnerId = thread.recipientId;
-  const partnerType = thread.recipientType;
-  const partnerName = thread.recipientName;
+  const parents = conversation.participants.filter((p) => p.type === "parent");
+  const parentNames = parents.map((p) => p.name).join(", ");
 
   const { data: messages } = useQuery({
-    queryKey: ["/api/messages/thread", senderId, partnerId],
+    queryKey: ["/api/conversations/messages", conversation.id],
     queryFn: async () => {
-      const res = await fetch(
-        `/api/messages/thread/${senderId}/${partnerId}?userType=${senderType}`
-      );
-      return res.json() as Promise<any[]>;
+      await fetch(`/api/conversations/${conversation.id}/read?userId=${senderId}&userType=${senderType}`, { method: "PATCH" });
+      const res = await fetch(`/api/conversations/${conversation.id}/messages`);
+      return res.json() as Promise<ConvMessage[]>;
     },
     refetchInterval: 5000,
   });
 
   const send = useMutation({
     mutationFn: async (content: string) => {
-      const res = await fetch("/api/messages", {
+      const res = await fetch(`/api/conversations/${conversation.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          senderId,
-          senderType,
-          recipientId: partnerId,
-          recipientType: partnerType,
-          content,
-        }),
+        body: JSON.stringify({ senderId, senderType, content }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error ?? "Failed to send");
+        throw new Error((err as any).error ?? "Failed to send");
       }
     },
     onSuccess: () => {
       setText("");
-      qc.invalidateQueries({ queryKey: ["/api/messages/thread", senderId, partnerId] });
-      qc.invalidateQueries({ queryKey: ["/api/messages/threads", senderId, senderType] });
+      qc.invalidateQueries({ queryKey: ["/api/conversations/messages", conversation.id] });
     },
     onError: (e: any) =>
       toast({ title: e?.message ?? t("messages.toast_failed"), variant: "destructive" }),
@@ -311,27 +301,33 @@ function ThreadView({ thread, senderId, senderType, onBack }: {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden h-full">
-      {/* Thread header */}
+      {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
         <div className="flex-1 text-center min-w-0">
-          <div className="font-semibold text-sm text-foreground truncate">{partnerName}</div>
-          {thread.studentName && (
-            <div className="text-[11px] text-secondary">{t("messages.parent_of", { name: thread.studentName })}</div>
-          )}
+          <div className="font-semibold text-sm text-foreground truncate">
+            {t("messages.about")} {conversation.studentName}
+          </div>
+          <div className="flex items-center justify-center gap-1 mt-0.5">
+            <Users className="w-3 h-3 text-muted-foreground" />
+            <span className="text-[11px] text-muted-foreground truncate">{parentNames}</span>
+          </div>
         </div>
         <div className="w-10 shrink-0" />
       </div>
 
-      {/* Message bubbles */}
+      {/* Bubbles */}
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages && messages.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-8">{t("messages.start_thread")}</p>
         )}
-        {messages?.map((msg: any) => {
+        {messages?.map((msg) => {
           const isMe = msg.senderId === senderId && msg.senderType === senderType;
           return (
-            <div key={msg.id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
+            <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
+              {!isMe && (
+                <span className="text-[10px] text-muted-foreground font-medium mb-0.5 px-1">{msg.senderName}</span>
+              )}
               <div
                 className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                   isMe

@@ -15,16 +15,29 @@ export function useUnreadMessages(): number {
   const userId = USER_IDS[role];
   const userType = USER_TYPES[role];
 
-  const { data } = useQuery({
+  // Unread from group conversations (new system)
+  const { data: convUnread } = useQuery({
+    queryKey: ["/api/conversations/unread-count", userId, userType],
+    queryFn: async () => {
+      const res = await fetch(`/api/conversations?userId=${userId}&userType=${userType}`);
+      const convs = (await res.json()) as { unreadCount: number }[];
+      return convs.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+    },
+    enabled: !!userId && !!userType,
+    refetchInterval: 30_000,
+  });
+
+  // Unread from direct messages — only parents still use these for admin threads
+  const { data: dmUnread } = useQuery({
     queryKey: ["/api/messages/unread-count", userId, userType],
     queryFn: async () => {
       const res = await fetch(`/api/messages/${userId}?userType=${userType}`);
       const threads = (await res.json()) as { unreadCount: number }[];
       return threads.reduce((sum, t) => sum + (t.unreadCount ?? 0), 0);
     },
-    enabled: !!userId && !!userType,
+    enabled: !!userId && !!userType && role === "parent",
     refetchInterval: 30_000,
   });
 
-  return data ?? 0;
+  return (convUnread ?? 0) + (dmUnread ?? 0);
 }
