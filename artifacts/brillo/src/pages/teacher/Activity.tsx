@@ -1,13 +1,8 @@
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { fmtTimestampFull, fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { StatusBadge } from "@/components/StatusBadge";
-import { toast } from "@/hooks/use-toast";
 import { useRole } from "@/lib/role";
-import { FAB } from "@/components/FAB";
-import { BottomSheet } from "@/components/BottomSheet";
-import { FloatingTextarea } from "@/components/FloatingInput";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 
@@ -25,18 +20,8 @@ export default function TeacherActivity() {
   const { t } = useI18n();
   const classroomId = CLASSROOM_IDS[role] ?? 1;
   const staffId = STAFF_IDS[role] ?? 1;
-  const [showForm, setShowForm] = useState(false);
-  const qc = useQueryClient();
 
   const today = new Date().toISOString().slice(0, 10);
-
-  const { data: students } = useQuery({
-    queryKey: ["/api/students", classroomId],
-    queryFn: async () => {
-      const res = await fetch(`/api/students?classroomId=${classroomId}`);
-      return res.json() as Promise<any[]>;
-    },
-  });
 
   const { data: posts, isLoading } = useQuery({
     queryKey: ["/api/activity/classroom", classroomId],
@@ -107,121 +92,7 @@ export default function TeacherActivity() {
             clockRecords={clockRecords ?? []}
           />
         </div>
-
-        {/* Bottom padding for FAB */}
-        <div className="h-20" />
       </div>
-
-      <FAB onClick={() => setShowForm(true)} label={t("activity.fab")} />
-
-      <BottomSheet open={showForm} onOpenChange={setShowForm} title={t("activity.sheet_title")}>
-        {students && (
-          <PostForm
-            students={students}
-            staffId={staffId}
-            onSuccess={() => {
-              setShowForm(false);
-              qc.invalidateQueries({ queryKey: ["/api/activity/classroom", classroomId] });
-              toast({ title: t("activity.toast_published") });
-            }}
-          />
-        )}
-      </BottomSheet>
-    </div>
-  );
-}
-
-function PostForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
-  const { t } = useI18n();
-  const [content, setContent] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
-  const [selectedStudents, setSelectedStudents] = useState<number[]>([]);
-  const [photoError, setPhotoError] = useState(false);
-
-  const create = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/activity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          staffId,
-          content,
-          photoUrl: photoUrl.trim() || null,
-          studentIds: selectedStudents,
-        }),
-      });
-      if (!res.ok) throw new Error("Failed to post");
-    },
-    onSuccess,
-    onError: () => toast({ title: t("activity.toast_failed"), variant: "destructive" }),
-  });
-
-  function toggleStudent(id: number) {
-    setSelectedStudents((prev) =>
-      prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <FloatingTextarea
-        label={t("activity.what_happened")}
-        value={content}
-        onChange={setContent}
-        rows={3}
-      />
-
-      {/* Photo URL input */}
-      <div>
-        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t("activity.photo_url")}</label>
-        <input
-          type="url"
-          value={photoUrl}
-          onChange={(e) => { setPhotoUrl(e.target.value); setPhotoError(false); }}
-          placeholder={t("activity.photo_url_placeholder")}
-          className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-        />
-        {photoUrl.trim() && !photoError && (
-          <div className="mt-2 rounded-xl overflow-hidden border border-border bg-muted">
-            <img
-              src={photoUrl}
-              alt="preview"
-              className="w-full object-cover max-h-40"
-              onError={() => setPhotoError(true)}
-            />
-          </div>
-        )}
-        {photoError && (
-          <p className="text-xs text-destructive mt-1">{t("activity.photo_url_invalid")}</p>
-        )}
-      </div>
-
-      <div>
-        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t("activity.tag_students")}</label>
-        <div className="flex flex-wrap gap-2">
-          {students.map((s: any) => (
-            <button
-              key={s.id}
-              onClick={() => toggleStudent(s.id)}
-              className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                selectedStudents.includes(s.id)
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-card border-border text-muted-foreground"
-              }`}
-            >
-              {s.firstName}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <button
-        onClick={() => create.mutate()}
-        disabled={!content.trim() || create.isPending || photoError}
-        className="w-full bg-primary text-primary-foreground rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
-      >
-        {create.isPending ? t("activity.posting") : t("activity.publish")}
-      </button>
     </div>
   );
 }
