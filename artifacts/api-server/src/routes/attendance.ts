@@ -171,6 +171,39 @@ router.get("/attendance/classroom/:classroomId", async (req, res): Promise<void>
   res.json(students.map(student => mapRecord(recordMap.get(student.id) ?? null, student)));
 });
 
+// Today's attendance record for a single student (parent view)
+router.get("/attendance/student/:studentId", async (req, res): Promise<void> => {
+  const studentId = parseInt(req.params.studentId, 10);
+  if (isNaN(studentId)) { res.status(400).json({ error: "Invalid studentId" }); return; }
+  const today = new Date().toISOString().slice(0, 10);
+  const [att] = await db.select().from(attendanceTable)
+    .where(and(eq(attendanceTable.studentId, studentId), eq(attendanceTable.date, today)));
+  if (!att) {
+    res.json({
+      studentId,
+      date: today,
+      status: "not_here",
+      checkInTime: null,
+      checkOutTime: null,
+      dropOffPerson: null,
+      pickupPerson: null,
+      pickupAuthorized: null,
+    });
+    return;
+  }
+  const status = att.checkOutTime ? "checked_out" : att.checkInTime ? "checked_in" : "not_here";
+  res.json({
+    studentId: att.studentId,
+    date: att.date,
+    status,
+    checkInTime: att.checkInTime?.toISOString() ?? null,
+    checkOutTime: att.checkOutTime?.toISOString() ?? null,
+    dropOffPerson: att.dropOffPerson ?? null,
+    pickupPerson: att.pickupPerson ?? null,
+    pickupAuthorized: att.pickupAuthorized ?? null,
+  });
+});
+
 // All attendance today
 router.get("/attendance/today", async (_req, res): Promise<void> => {
   const today = new Date().toISOString().slice(0, 10);

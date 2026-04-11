@@ -6,6 +6,7 @@ interface Props {
 type BadgeStyle = { bg: string; text: string; label: string };
 
 const STYLES: Record<string, BadgeStyle> = {
+  not_here: { bg: "bg-amber-100", text: "text-amber-700", label: "Not Here Yet" },
   checked_in: { bg: "bg-secondary/15", text: "text-secondary", label: "Checked In" },
   checked_out: { bg: "bg-muted", text: "text-muted-foreground", label: "Checked Out" },
   absent: { bg: "bg-muted", text: "text-muted-foreground", label: "Absent" },

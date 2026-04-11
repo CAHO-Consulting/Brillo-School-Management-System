@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtTimestampFull } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
+import { CheckInCard } from "@/components/parent/CheckInCard";
 
 const PARENT_ID = 1;
 
@@ -101,6 +102,10 @@ export default function ParentFeed() {
               })}
             </div>
           </section>
+        )}
+
+        {activeChild && (
+          <CheckInCard child={activeChild} />
         )}
 
         {announcements && announcements.length > 0 && (
