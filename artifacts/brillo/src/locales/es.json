@@ -326,7 +326,10 @@
   "absence.logged_label": "Ausencia registrada",
   "absence.logged_reason": "Motivo: {reason}",
 
+  "profile.my_children": "Mis Hijos/as",
   "profile.child_info": "Información del Niño/a",
+  "profile.child_detail_age": "Edad",
+  "profile.child_detail_dob": "Fecha de Nacimiento",
   "profile.classroom": "Salón",
   "profile.enrolled": "Inscrito/a desde",
   "profile.age_years": "{years} a",

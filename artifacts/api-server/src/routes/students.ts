@@ -269,6 +269,7 @@ router.get("/parents/:parentId/students", async (req, res): Promise<void> => {
     classroomId: student.classroomId,
     classroomName: classroom?.name ?? "",
     dateOfBirth: student.dateOfBirth,
+    enrollmentDate: student.enrollmentDate,
     ageMonths: calcAgeMonths(student.dateOfBirth),
   })));
 });

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Phone, Mail, ShieldCheck, Trash2, IdCard, Paperclip,
   FileText, Upload, Syringe, Stethoscope,
-  ClipboardList, Camera, Plus,
+  ClipboardList, Camera, Plus, ChevronRight,
 } from "lucide-react";
 import { fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -63,6 +63,15 @@ export default function ParentProfile() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [addPickupOpen, setAddPickupOpen] = useState(false);
   const [removingPickupId, setRemovingPickupId] = useState<number | null>(null);
+  const [selectedChild, setSelectedChild] = useState<any | null>(null);
+
+  const { data: children, isLoading: childrenLoading } = useQuery({
+    queryKey: ["/api/parents", PARENT_ID, "students"],
+    queryFn: async () => {
+      const res = await fetch(`/api/parents/${PARENT_ID}/students`);
+      return res.json() as Promise<any[]>;
+    },
+  });
 
   const { data: student, isLoading } = useQuery({
     queryKey: ["/api/students", STUDENT_ID],
@@ -104,46 +113,39 @@ export default function ParentProfile() {
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl space-y-6">
 
-        {/* ── Child Info ─────────────────────────────────────────── */}
+        {/* ── My Children ────────────────────────────────────────── */}
         <div className="space-y-3">
-          <SectionLabel>{t("profile.child_info")}</SectionLabel>
-          {isLoading ? (
-            <div className={`${card} h-24 animate-pulse`} />
-          ) : student ? (
+          <SectionLabel>{t("profile.my_children")}</SectionLabel>
+          {childrenLoading ? (
+            <div className="space-y-2">
+              {[...Array(2)].map((_, i) => (
+                <div key={i} className={`${card} h-16 animate-pulse`} />
+              ))}
+            </div>
+          ) : (children ?? []).length > 0 ? (
             <div className={card}>
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-primary/15 flex items-center justify-center shrink-0">
-                  <span className="text-lg font-bold text-primary">
-                    {initials(student.firstName, student.lastName)}
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-base font-bold text-foreground">
-                    {student.firstName} {student.lastName}
+              {(children as any[]).map((child, idx) => (
+                <button
+                  key={child.id}
+                  onClick={() => setSelectedChild(child)}
+                  className={`w-full flex items-center gap-3 text-left hover:bg-muted/60 active:bg-muted rounded-xl px-1 py-2 transition-colors ${
+                    idx < (children as any[]).length - 1 ? "border-b border-card-border mb-1 pb-3" : ""
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
+                    <span className="text-sm font-bold text-primary">
+                      {initials(child.firstName, child.lastName)}
+                    </span>
                   </div>
-                  <div className="text-sm text-muted-foreground mt-0.5">
-                    {fmtAge(student.dateOfBirth, t)}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-foreground">
+                      {child.firstName} {child.lastName}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{child.classroomName}</div>
                   </div>
-                </div>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="bg-muted rounded-xl px-3 py-2.5">
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    {t("profile.classroom")}
-                  </div>
-                  <div className="text-sm font-semibold text-foreground mt-0.5 truncate">
-                    {student.classroomName || "—"}
-                  </div>
-                </div>
-                <div className="bg-muted rounded-xl px-3 py-2.5">
-                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                    {t("profile.enrolled")}
-                  </div>
-                  <div className="text-sm font-semibold text-foreground mt-0.5">
-                    {fmtDate(student.enrollmentDate)}
-                  </div>
-                </div>
-              </div>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                </button>
+              ))}
             </div>
           ) : null}
         </div>
@@ -317,7 +319,70 @@ export default function ParentProfile() {
 
       <UploadDocumentSheet open={uploadOpen} onClose={() => setUploadOpen(false)} />
       <AddPickupSheet open={addPickupOpen} onClose={() => setAddPickupOpen(false)} />
+      <ChildDetailSheet child={selectedChild} onClose={() => setSelectedChild(null)} />
     </div>
+  );
+}
+
+/* ── Child Detail Sheet ──────────────────────────────────────────── */
+
+function ChildDetailSheet({ child, onClose }: { child: any | null; onClose: () => void }) {
+  const { t } = useI18n();
+  if (!child) return null;
+  return (
+    <BottomSheet
+      open={!!child}
+      onOpenChange={(o) => { if (!o) onClose(); }}
+      title={`${child.firstName} ${child.lastName}`}
+      description={child.classroomName}
+    >
+      <div className="space-y-5 pt-1">
+        {/* Avatar */}
+        <div className="flex justify-center">
+          <div className="w-20 h-20 rounded-3xl bg-primary/15 flex items-center justify-center">
+            <span className="text-2xl font-bold text-primary">
+              {initials(child.firstName, child.lastName)}
+            </span>
+          </div>
+        </div>
+
+        {/* Info grid */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-muted rounded-2xl px-4 py-3">
+            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+              {t("profile.child_detail_age")}
+            </div>
+            <div className="text-sm font-semibold text-foreground mt-1">
+              {fmtAge(child.dateOfBirth, t)}
+            </div>
+          </div>
+          <div className="bg-muted rounded-2xl px-4 py-3">
+            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+              {t("profile.classroom")}
+            </div>
+            <div className="text-sm font-semibold text-foreground mt-1 truncate">
+              {child.classroomName || "—"}
+            </div>
+          </div>
+          <div className="bg-muted rounded-2xl px-4 py-3">
+            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+              {t("profile.child_detail_dob")}
+            </div>
+            <div className="text-sm font-semibold text-foreground mt-1">
+              {fmtDate(child.dateOfBirth)}
+            </div>
+          </div>
+          <div className="bg-muted rounded-2xl px-4 py-3">
+            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+              {t("profile.enrolled")}
+            </div>
+            <div className="text-sm font-semibold text-foreground mt-1">
+              {child.enrollmentDate ? fmtDate(child.enrollmentDate) : "—"}
+            </div>
+          </div>
+        </div>
+      </div>
+    </BottomSheet>
   );
 }
 
