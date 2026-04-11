@@ -1,7 +1,7 @@
 import { useRole } from "@/lib/role";
 import { Link, useLocation } from "wouter";
 import {
-  Home, MessageCircle, CreditCard, FileText, Users, ClipboardList,
+  Home, Activity, CreditCard, User, Users, ClipboardList,
   BookOpen, Clock, BarChart2, Settings, Baby
 } from "lucide-react";
 
@@ -11,10 +11,10 @@ function navFor(role: string): NavItem[] {
   switch (role) {
     case "parent":
       return [
-        { label: "Feed", path: "/", icon: <Home className="w-5 h-5" /> },
-        { label: "Messages", path: "/messages", icon: <MessageCircle className="w-5 h-5" /> },
+        { label: "Home", path: "/", icon: <Home className="w-5 h-5" /> },
+        { label: "Activity", path: "/activity", icon: <Activity className="w-5 h-5" /> },
         { label: "Billing", path: "/billing", icon: <CreditCard className="w-5 h-5" /> },
-        { label: "Documents", path: "/documents", icon: <FileText className="w-5 h-5" /> },
+        { label: "Profile", path: "/profile", icon: <User className="w-5 h-5" /> },
       ];
     case "teacher":
       return [

@@ -45,9 +45,9 @@ function AppRoutes() {
       return (
         <Switch>
           <Route path="/" component={ParentFeed} />
-          <Route path="/messages" component={ParentMessages} />
+          <Route path="/activity" component={ParentMessages} />
           <Route path="/billing" component={ParentBilling} />
-          <Route path="/documents" component={ParentDocuments} />
+          <Route path="/profile" component={ParentDocuments} />
           <Route component={NotFound} />
         </Switch>
       );

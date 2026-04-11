@@ -68,7 +68,7 @@ function getPageTitle(role: string, location: string): string {
   const path = location || "/";
   
   const titles: Record<string, Record<string, string>> = {
-    parent: { "/": "Feed", "/messages": "Messages", "/billing": "Billing", "/documents": "Documents" },
+    parent: { "/": "Home", "/activity": "Activity", "/billing": "Billing", "/profile": "Profile" },
     teacher: { "/": "Attendance", "/attendance": "Attendance", "/infant-logs": "Infant Logs", "/activity": "Activity", "/clock": "Clock In/Out" },
     elevated_teacher: { "/": "Attendance", "/attendance": "Attendance", "/infant-logs": "Infant Logs", "/activity": "Activity", "/messages": "Messages", "/clock": "Clock In/Out" },
     admin: { "/": "Dashboard", "/students": "Students", "/staff": "Staff", "/billing": "Billing", "/documents": "Documents" },
