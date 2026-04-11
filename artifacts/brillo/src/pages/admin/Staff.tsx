@@ -4,6 +4,7 @@ import { fmtTimestamp, fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Avatar } from "@/components/Avatar";
 import { Search, Users } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 
 export default function AdminStaff() {
   const [search, setSearch] = useState("");
@@ -75,10 +76,7 @@ export default function AdminStaff() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No staff found
-          </div>
+          <EmptyState type="staff" message="No staff found" />
         )}
       </div>
     </div>

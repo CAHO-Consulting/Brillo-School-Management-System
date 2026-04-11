@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtCurrency, fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { CreditCard, ChevronRight } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 
 const PARENT_ID = 1;
 
@@ -49,10 +50,7 @@ export default function ParentBilling() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <CreditCard className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No invoices found
-          </div>
+          <EmptyState type="invoices" message="No invoices found" />
         )}
       </div>
     </div>

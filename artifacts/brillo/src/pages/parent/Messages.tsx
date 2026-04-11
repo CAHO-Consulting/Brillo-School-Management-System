@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { Send, MessageCircle } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { toast } from "@/hooks/use-toast";
 
 const PARENT_ID = 1;
@@ -71,10 +72,7 @@ export default function ParentMessages() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <MessageCircle className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No messages yet
-          </div>
+          <EmptyState type="messages" message="No messages yet" />
         )}
       </div>
     </div>

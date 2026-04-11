@@ -3,10 +3,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestampFull } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "@/hooks/use-toast";
-import { Plus, Baby, ChevronDown, ChevronUp } from "lucide-react";
+import { FAB } from "@/components/FAB";
+import { BottomSheet } from "@/components/BottomSheet";
+import { FloatingInput, FloatingSelect } from "@/components/FloatingInput";
+import { EmptyState } from "@/components/EmptyState";
 
-const CLASSROOM_ID = 1; // Infant I
-const STAFF_ID = 1;    // Elena Voss
+const CLASSROOM_ID = 1;
+const STAFF_ID = 1;
 
 const LOG_TYPES = ["feeding", "nap", "diaper", "mood", "milestone"] as const;
 type LogType = typeof LOG_TYPES[number];
@@ -40,30 +43,7 @@ export default function InfantLogs() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 py-4">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xs font-bold text-primary uppercase tracking-wider">Today's Infant Logs</h2>
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-full text-sm font-medium"
-          >
-            <Plus className="w-4 h-4" />
-            Add Log
-          </button>
-        </div>
-
-        {showForm && students && (
-          <LogForm
-            students={students}
-            staffId={STAFF_ID}
-            selectedStudentId={selectedStudentId}
-            onSelectStudent={setSelectedStudentId}
-            onSuccess={() => {
-              setShowForm(false);
-              qc.invalidateQueries({ queryKey: ["/api/infant-logs/classroom", CLASSROOM_ID] });
-              toast({ title: "Log saved" });
-            }}
-          />
-        )}
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-4">Today's Infant Logs</h2>
 
         {isLoading ? (
           <div className="space-y-3">
@@ -78,12 +58,27 @@ export default function InfantLogs() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <Baby className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No logs recorded yet today
-          </div>
+          <EmptyState type="logs" message="No logs recorded yet today" />
         )}
       </div>
+
+      <FAB onClick={() => setShowForm(true)} label="Add Log" />
+
+      <BottomSheet open={showForm} onOpenChange={setShowForm} title="New Infant Log">
+        {students && (
+          <LogForm
+            students={students}
+            staffId={STAFF_ID}
+            selectedStudentId={selectedStudentId}
+            onSelectStudent={setSelectedStudentId}
+            onSuccess={() => {
+              setShowForm(false);
+              qc.invalidateQueries({ queryKey: ["/api/infant-logs/classroom", CLASSROOM_ID] });
+              toast({ title: "Log saved" });
+            }}
+          />
+        )}
+      </BottomSheet>
     </div>
   );
 }
@@ -117,32 +112,24 @@ function LogForm({ students, staffId, selectedStudentId, onSelectStudent, onSucc
   });
 
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-4 mb-4 space-y-3">
-      <h3 className="text-sm font-semibold text-foreground">New Infant Log</h3>
+    <div className="space-y-4">
+      <FloatingSelect
+        label="Student"
+        value={selectedStudentId?.toString() ?? ""}
+        onChange={(v) => onSelectStudent(Number(v))}
+        options={students.map((s: any) => ({ value: s.id.toString(), label: `${s.firstName} ${s.lastName}` }))}
+        required
+      />
 
       <div>
-        <label className="text-xs text-muted-foreground mb-1 block">Student</label>
-        <select
-          value={selectedStudentId ?? ""}
-          onChange={(e) => onSelectStudent(Number(e.target.value))}
-          className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm"
-        >
-          <option value="">Select student...</option>
-          {students.map((s: any) => (
-            <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="text-xs text-muted-foreground mb-1 block">Type</label>
+        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Type</label>
         <div className="flex flex-wrap gap-2">
           {LOG_TYPES.map((t) => (
             <button
               key={t}
               onClick={() => setLogType(t)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                logType === t ? "bg-primary text-primary-foreground border-primary" : "bg-muted border-border text-muted-foreground"
+                logType === t ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"
               }`}
             >
               <span>{LOG_ICONS[t]}</span>
@@ -153,67 +140,44 @@ function LogForm({ students, staffId, selectedStudentId, onSelectStudent, onSucc
       </div>
 
       {logType === "feeding" && (
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Amount (oz)</label>
-            <input
-              type="number"
-              value={feedAmount}
-              onChange={(e) => setFeedAmount(e.target.value)}
-              className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm"
-              placeholder="e.g. 4"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Type</label>
-            <select
-              value={feedType}
-              onChange={(e) => setFeedType(e.target.value)}
-              className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm"
-            >
-              <option value="bottle">Bottle</option>
-              <option value="breast">Breast</option>
-              <option value="solids">Solids</option>
-            </select>
-          </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FloatingInput
+            label="Amount (oz)"
+            type="number"
+            value={feedAmount}
+            onChange={setFeedAmount}
+          />
+          <FloatingSelect
+            label="Feed Type"
+            value={feedType}
+            onChange={setFeedType}
+            options={[
+              { value: "bottle", label: "Bottle" },
+              { value: "breast", label: "Breast" },
+              { value: "solids", label: "Solids" },
+            ]}
+          />
         </div>
       )}
 
       {logType === "mood" && (
-        <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Mood</label>
-          <select
-            value={mood}
-            onChange={(e) => setMood(e.target.value)}
-            className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm"
-          >
-            {["happy", "content", "fussy", "crying", "sleeping"].map((m) => (
-              <option key={m} value={m} className="capitalize">{m}</option>
-            ))}
-          </select>
-        </div>
+        <FloatingSelect
+          label="Mood"
+          value={mood}
+          onChange={setMood}
+          options={["happy", "content", "fussy", "crying", "sleeping"].map((m) => ({ value: m, label: m.charAt(0).toUpperCase() + m.slice(1) }))}
+        />
       )}
 
-      <div>
-        <label className="text-xs text-muted-foreground mb-1 block">Notes (optional)</label>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-sm resize-none"
-          placeholder="Add a note..."
-        />
-      </div>
+      <FloatingInput label="Notes (optional)" value={notes} onChange={setNotes} />
 
-      <div className="flex gap-2 pt-1">
-        <button
-          onClick={() => create.mutate()}
-          disabled={!selectedStudentId || create.isPending}
-          className="flex-1 bg-primary text-primary-foreground rounded-xl py-2 text-sm font-medium disabled:opacity-50"
-        >
-          {create.isPending ? "Saving..." : "Save Log"}
-        </button>
-      </div>
+      <button
+        onClick={() => create.mutate()}
+        disabled={!selectedStudentId || create.isPending}
+        className="w-full bg-primary text-primary-foreground rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
+      >
+        {create.isPending ? "Saving..." : "Save Log"}
+      </button>
     </div>
   );
 }
@@ -223,12 +187,12 @@ function LogCard({ log, colorIndex }: { log: any; colorIndex: number }) {
   const icon = LOG_ICONS_TYPED[log.logType] ?? "📋";
   const nameParts = (log.studentName as string)?.split(" ") ?? ["?", "?"];
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
+    <div className="bg-card border border-card-border rounded-2xl p-4 shadow-sm">
       <div className="flex items-start gap-3">
         <Avatar firstName={nameParts[0]} lastName={nameParts[1] ?? "?"} size="sm" colorIndex={colorIndex} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-foreground">{log.studentName}</span>
+            <span className="text-sm font-bold text-foreground">{log.studentName}</span>
             <span className="text-base">{icon}</span>
             <span className="text-xs font-medium text-muted-foreground capitalize">{log.logType}</span>
           </div>

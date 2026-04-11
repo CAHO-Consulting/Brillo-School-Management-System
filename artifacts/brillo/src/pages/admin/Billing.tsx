@@ -4,6 +4,7 @@ import { fmtCurrency, fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "@/hooks/use-toast";
 import { CreditCard, Filter } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 
 export default function AdminBilling() {
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -112,10 +113,7 @@ export default function AdminBilling() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <CreditCard className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No invoices found
-          </div>
+          <EmptyState type="invoices" message="No invoices found" />
         )}
       </div>
     </div>

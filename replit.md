@@ -27,8 +27,15 @@ Full-stack Montessori school management app for Sunrise Montessori, Austin TX. B
 
 ### Design System
 - Fonts: Fraunces (serif brand), DM Sans (body)
-- Colors: warm cream background (#F5F0EB), terracotta accent (#C47B5A), sage green, warm gray
+- Colors: iOS-style light gray bg (`240 6% 97%`), white cards, terracotta primary (`16 80% 46%`), sage green (`152 45% 40%`)
 - Mobile-first layout (~390px), iOS-inspired cards/nav
+- **Custom Components**:
+  - `FAB.tsx` — Floating action button with optional label (terracotta pill, fixed bottom-right)
+  - `FloatingInput.tsx` — iOS-style floating label input, textarea, and select
+  - `BottomSheet.tsx` — Vaul-based draggable bottom sheet with drag handle + X close
+  - `EmptyState.tsx` — Inline SVG illustrations (terracotta/sage/amber) for 8 empty state types
+- Section headers use bold terracotta uppercase text
+- Role switcher navigates to `/` on role change to prevent cross-role 404s
 
 ## Persona / Demo IDs (after seed)
 

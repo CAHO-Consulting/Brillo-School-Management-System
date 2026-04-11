@@ -3,8 +3,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestampFull } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "@/hooks/use-toast";
-import { Plus, BookOpen } from "lucide-react";
 import { useRole } from "@/lib/role";
+import { FAB } from "@/components/FAB";
+import { BottomSheet } from "@/components/BottomSheet";
+import { FloatingInput, FloatingTextarea } from "@/components/FloatingInput";
+import { EmptyState } from "@/components/EmptyState";
 
 const CLASSROOM_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
 const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
@@ -35,28 +38,7 @@ export default function TeacherActivity() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 py-4">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xs font-bold text-primary uppercase tracking-wider">Activity Posts</h2>
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-full text-sm font-medium"
-          >
-            <Plus className="w-4 h-4" />
-            Post
-          </button>
-        </div>
-
-        {showForm && students && (
-          <PostForm
-            students={students}
-            staffId={staffId}
-            onSuccess={() => {
-              setShowForm(false);
-              qc.invalidateQueries({ queryKey: ["/api/activity/classroom", classroomId] });
-              toast({ title: "Post published" });
-            }}
-          />
-        )}
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-4">Activity Posts</h2>
 
         {isLoading ? (
           <div className="space-y-3">
@@ -71,12 +53,25 @@ export default function TeacherActivity() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No posts yet today
-          </div>
+          <EmptyState type="activity" message="No posts yet today" />
         )}
       </div>
+
+      <FAB onClick={() => setShowForm(true)} label="Post" />
+
+      <BottomSheet open={showForm} onOpenChange={setShowForm} title="New Activity Post">
+        {students && (
+          <PostForm
+            students={students}
+            staffId={staffId}
+            onSuccess={() => {
+              setShowForm(false);
+              qc.invalidateQueries({ queryKey: ["/api/activity/classroom", classroomId] });
+              toast({ title: "Post published" });
+            }}
+          />
+        )}
+      </BottomSheet>
     </div>
   );
 }
@@ -105,28 +100,25 @@ function PostForm({ students, staffId, onSuccess }: { students: any[]; staffId: 
   }
 
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-4 mb-4 space-y-3">
-      <h3 className="text-sm font-semibold text-foreground">New Activity Post</h3>
-
-      <textarea
+    <div className="space-y-4">
+      <FloatingTextarea
+        label="What happened today?"
         value={content}
-        onChange={(e) => setContent(e.target.value)}
+        onChange={setContent}
         rows={3}
-        placeholder="What happened today? Share a moment with families..."
-        className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
       />
 
       <div>
-        <label className="text-xs text-muted-foreground mb-2 block">Tag Students</label>
+        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Tag Students</label>
         <div className="flex flex-wrap gap-2">
           {students.map((s: any) => (
             <button
               key={s.id}
               onClick={() => toggleStudent(s.id)}
-              className={`px-3 py-1 rounded-full text-sm font-medium border transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                 selectedStudents.includes(s.id)
                   ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-muted border-border text-muted-foreground"
+                  : "bg-card border-border text-muted-foreground"
               }`}
             >
               {s.firstName}
@@ -138,7 +130,7 @@ function PostForm({ students, staffId, onSuccess }: { students: any[]; staffId: 
       <button
         onClick={() => create.mutate()}
         disabled={!content.trim() || create.isPending}
-        className="w-full bg-primary text-primary-foreground rounded-xl py-2 text-sm font-medium disabled:opacity-50"
+        className="w-full bg-primary text-primary-foreground rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
       >
         {create.isPending ? "Posting..." : "Publish Post"}
       </button>
@@ -149,17 +141,17 @@ function PostForm({ students, staffId, onSuccess }: { students: any[]; staffId: 
 function PostCard({ post, colorIndex }: { post: any; colorIndex: number }) {
   const parts = (post.staffName as string)?.split(" ") ?? ["?", "?"];
   return (
-    <div className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
+    <div className="bg-card border border-card-border rounded-2xl p-4 shadow-sm">
       <div className="flex items-start gap-3">
         <Avatar firstName={parts[0]} lastName={parts[1] ?? "?"} colorIndex={colorIndex} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-foreground">{post.staffName}</span>
+            <span className="text-sm font-bold text-foreground">{post.staffName}</span>
             <span className="text-xs text-muted-foreground">{fmtTimestampFull(post.createdAt)}</span>
           </div>
           <p className="text-sm text-foreground mt-1 leading-relaxed">{post.content}</p>
           {post.studentIds?.length > 0 && (
-            <div className="text-xs text-muted-foreground mt-2">
+            <div className="text-xs text-secondary font-medium mt-2">
               {post.studentIds.length} student{post.studentIds.length !== 1 ? "s" : ""} tagged
             </div>
           )}

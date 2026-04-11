@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtDate } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText, Search } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 
 function docStatus(expirationDate: string | null): string {
   if (!expirationDate) return "valid";
@@ -110,10 +111,7 @@ export default function AdminDocuments() {
             })}
           </div>
         ) : (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            <FileText className="w-8 h-8 mx-auto mb-2 opacity-30" />
-            No documents found
-          </div>
+          <EmptyState type="documents" message="No documents found" />
         )}
       </div>
     </div>

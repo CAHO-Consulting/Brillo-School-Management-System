@@ -1,10 +1,12 @@
 import { useRole, ROLES, type Role } from "@/lib/role";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "wouter";
 
 export function Header() {
   const { role, setRole, info } = useRole();
   const [open, setOpen] = useState(false);
+  const [, navigate] = useLocation();
 
   return (
     <header className="sticky top-0 z-50 bg-card border-b border-border px-4 pt-12 pb-3 flex items-center justify-between">
@@ -32,7 +34,7 @@ export function Header() {
             {(Object.entries(ROLES) as [Role, typeof ROLES[Role]][]).map(([key, val]) => (
               <button
                 key={key}
-                onClick={() => { setRole(key); setOpen(false); }}
+                onClick={() => { setRole(key); setOpen(false); navigate("/"); }}
                 className={`w-full text-left px-4 py-3 text-sm hover:bg-accent transition-colors ${role === key ? "font-semibold text-primary" : "text-foreground"}`}
               >
                 <div className="font-medium">{val.label}</div>

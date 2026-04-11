@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { fmtTimestampFull } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
-import { BookOpen, Heart } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 
 const PARENT_STUDENT_ID = 1; // Luna Martinez
 
@@ -85,10 +85,7 @@ export default function ParentFeed() {
               ))}
             </div>
           ) : (
-            <div className="text-center py-12 text-muted-foreground text-sm">
-              <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              No activity posts yet today
-            </div>
+            <EmptyState type="activity" message="No activity posts yet today" />
           )}
         </section>
       </div>
