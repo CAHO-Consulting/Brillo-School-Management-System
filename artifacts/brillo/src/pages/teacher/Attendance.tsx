@@ -128,51 +128,15 @@ export default function TeacherAttendance() {
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-5xl space-y-4">
 
-        {/* ── Clock strip ─────────────────────────────────────────── */}
-        <div className={`rounded-2xl px-4 py-3 flex items-center gap-4 ${isClockedIn ? "bg-secondary/15" : "bg-muted"}`}>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-0.5">
-              <div className={`w-2 h-2 rounded-full shrink-0 ${isClockedIn ? "bg-secondary animate-pulse" : "bg-muted-foreground/40"}`} />
-              <span className={`text-[10px] font-bold uppercase tracking-widest ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}>
-                {t("my_room.your_shift")}
-              </span>
-            </div>
-            <div
-              className={`text-2xl font-bold leading-none ${isClockedIn ? "text-secondary" : "text-muted-foreground"}`}
-              style={{ fontFamily: "Fraunces, serif" }}
-            >
-              {isClockedIn ? msToHours(elapsedMs) : "—"}
-            </div>
-            {isClockedIn && activeRecord?.clockIn && (
-              <div className="text-xs text-secondary/80 mt-1">
-                {t("clock.clocked_in_at", { time: fmtTimestamp(activeRecord.clockIn) })}
-              </div>
-            )}
-            {!isClockedIn && (
-              <div className="text-xs text-muted-foreground mt-1">{t("clock.not_clocked_in")}</div>
-            )}
+        {/* ── Shift status chip ────────────────────────────────────── */}
+        {isClockedIn && (
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-secondary animate-pulse shrink-0" />
+            <span className="text-xs font-semibold text-secondary">
+              {t("my_room.your_shift")} · {msToHours(elapsedMs)}
+            </span>
           </div>
-
-          {!isClockedIn ? (
-            <button
-              onClick={() => clockIn.mutate()}
-              disabled={clockIn.isPending}
-              className="flex items-center gap-2 px-4 py-2.5 bg-secondary text-secondary-foreground rounded-xl font-semibold text-sm disabled:opacity-50 shrink-0"
-            >
-              <LogIn className="w-4 h-4" />
-              {t("clock.btn_clock_in")}
-            </button>
-          ) : (
-            <button
-              onClick={() => clockOutMutation.mutate()}
-              disabled={clockOutMutation.isPending}
-              className="flex items-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-xl font-semibold text-sm disabled:opacity-50 shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-              {t("clock.btn_clock_out")}
-            </button>
-          )}
-        </div>
+        )}
 
         {/* ── Stat pills ──────────────────────────────────────────── */}
         <div className="grid grid-cols-3 gap-2 md:gap-3">
@@ -215,6 +179,22 @@ export default function TeacherAttendance() {
         )}
 
       </div>
+
+      {/* ── Clock FAB ─────────────────────────────────────────────── */}
+      <button
+        onClick={() => isClockedIn ? clockOutMutation.mutate() : clockIn.mutate()}
+        disabled={clockIn.isPending || clockOutMutation.isPending}
+        className={`fixed bottom-24 right-5 z-30 flex items-center gap-2 rounded-full shadow-lg active:scale-95 transition-transform disabled:opacity-50 ${
+          isClockedIn
+            ? "bg-foreground text-background px-5 py-3"
+            : "bg-secondary text-secondary-foreground px-5 py-3"
+        }`}
+      >
+        {isClockedIn ? <LogOut className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
+        <span className="text-sm font-semibold">
+          {isClockedIn ? t("clock.btn_clock_out") : t("clock.btn_clock_in")}
+        </span>
+      </button>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fmtTimestampFull } from "@/lib/fmt";
+import { fmtTimestampFull, fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
+import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "@/hooks/use-toast";
 import { useRole } from "@/lib/role";
 import { FAB } from "@/components/FAB";
@@ -9,6 +10,12 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { FloatingTextarea } from "@/components/FloatingInput";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
+
+function msToHours(ms: number): string {
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return `${h}h ${m.toString().padStart(2, "0")}m`;
+}
 
 const CLASSROOM_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
 const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
@@ -20,6 +27,8 @@ export default function TeacherActivity() {
   const staffId = STAFF_IDS[role] ?? 1;
   const [showForm, setShowForm] = useState(false);
   const qc = useQueryClient();
+
+  const today = new Date().toISOString().slice(0, 10);
 
   const { data: students } = useQuery({
     queryKey: ["/api/students", classroomId],
@@ -37,26 +46,98 @@ export default function TeacherActivity() {
     },
   });
 
+  /* ── Hours / Clock queries ───────────────────────────────────── */
+  const { data: clockRecords } = useQuery({
+    queryKey: ["/api/staff/clock-records", staffId, today],
+    queryFn: async () => {
+      const res = await fetch(`/api/staff/${staffId}/clock-records?startDate=${today}&endDate=${today}`);
+      return res.json() as Promise<any[]>;
+    },
+    refetchInterval: 30000,
+  });
+
+  const { data: hoursData } = useQuery({
+    queryKey: ["/api/staff/hours", staffId],
+    queryFn: async () => {
+      const res = await fetch(`/api/staff/${staffId}/hours`);
+      return res.json() as Promise<{ currentWeekHours: number; dailyBreakdown: any[] }>;
+    },
+  });
+
+  const weekHours = hoursData?.currentWeekHours ?? 0;
+  const weekH = Math.floor(weekHours);
+  const weekM = Math.round((weekHours - weekH) * 60);
+
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
-        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-4">{t("activity.title")}</h2>
+      <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl space-y-6">
 
-        {isLoading ? (
-          <div className="space-y-3">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-24" />
-            ))}
+        {/* ── Activity feed ───────────────────────────────────────── */}
+        <div>
+          <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-4">{t("activity.title")}</h2>
+          {isLoading ? (
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-24" />
+              ))}
+            </div>
+          ) : posts && posts.length > 0 ? (
+            <div className="space-y-3">
+              {posts.map((p: any, i: number) => (
+                <PostCard key={p.id} post={p} colorIndex={i} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState type="activity" message={t("activity.no_posts")} />
+          )}
+        </div>
+
+        {/* ── Hours section ───────────────────────────────────────── */}
+        <div>
+          <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("profile.your_hours")}</h2>
+
+          {/* Weekly summary pill */}
+          <div className="bg-card border border-card-border rounded-2xl p-4 mb-3">
+            <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+              {t("clock.this_week")}
+            </div>
+            <div className="text-3xl font-bold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
+              {weekH}h {weekM.toString().padStart(2, "0")}m
+            </div>
           </div>
-        ) : posts && posts.length > 0 ? (
-          <div className="space-y-3">
-            {posts.map((p: any, i: number) => (
-              <PostCard key={p.id} post={p} colorIndex={i} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState type="activity" message={t("activity.no_posts")} />
-        )}
+
+          {/* Today's clock records */}
+          {clockRecords && clockRecords.length > 0 && (
+            <>
+              <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
+                {t("clock.todays_records")}
+              </h3>
+              <div className="space-y-2">
+                {clockRecords.map((r: any) => (
+                  <div key={r.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">
+                          {fmtTimestamp(r.clockIn)}
+                          {r.clockOut && ` — ${fmtTimestamp(r.clockOut)}`}
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {r.clockOut
+                            ? msToHours(new Date(r.clockOut).getTime() - new Date(r.clockIn).getTime())
+                            : t("clock.in_progress")}
+                        </div>
+                      </div>
+                      <StatusBadge status={r.clockOut ? "clocked_out" : "clocked_in"} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Bottom padding for FAB */}
+        <div className="h-20" />
       </div>
 
       <FAB onClick={() => setShowForm(true)} label={t("activity.fab")} />
