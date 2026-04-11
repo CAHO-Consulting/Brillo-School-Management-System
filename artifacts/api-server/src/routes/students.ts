@@ -280,7 +280,7 @@ router.get("/parents/:parentId/staff-contacts", async (req, res): Promise<void> 
     }).from(staffTable)
       .where(and(
         inArray(staffTable.classroomId, classroomIds),
-        eq(staffTable.role, "elevated_teacher")
+        or(eq(staffTable.role, "teacher"), eq(staffTable.role, "elevated_teacher"))
       ));
     teacherResults.push(...teachers);
   }
