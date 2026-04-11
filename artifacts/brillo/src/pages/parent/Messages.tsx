@@ -2,8 +2,10 @@ import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
-import { Send } from "lucide-react";
+import { Send, PenSquare } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
+import { BottomSheet } from "@/components/BottomSheet";
+import { FAB } from "@/components/FAB";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 
@@ -78,6 +80,7 @@ function buildDisplayContacts(contacts: RawContact[], t: (k: string) => string):
 export default function ParentMessages() {
   const { t } = useI18n();
   const [activeContact, setActiveContact] = useState<DisplayContact | null>(null);
+  const [composing, setComposing] = useState(false);
 
   const { data: rawContacts, isLoading } = useQuery({
     queryKey: ["/api/parents/staff-contacts", PARENT_ID],
@@ -195,6 +198,45 @@ export default function ParentMessages() {
           <EmptyState type="messages" message={t("messages.no_messages")} />
         )}
       </div>
+
+      {/* Contact-picker sheet (opened by FAB) */}
+      <BottomSheet
+        open={composing}
+        onOpenChange={setComposing}
+        title={t("messages.compose")}
+      >
+        <div className="space-y-2">
+          {contacts.map((contact, i) => (
+            <button
+              key={contact.id}
+              onClick={() => { setComposing(false); setActiveContact(contact); }}
+              className="w-full flex items-center gap-3 bg-card border border-card-border rounded-xl px-4 py-3 hover:bg-accent transition-colors text-left"
+            >
+              <Avatar
+                firstName={contact.avatarFirst}
+                lastName={contact.avatarLast}
+                size="sm"
+                colorIndex={i}
+              />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-sm text-foreground">{contact.displayName}</div>
+                {contact.subtitle && (
+                  <div className="text-[11px] text-muted-foreground">{contact.subtitle}</div>
+                )}
+              </div>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${contact.badgeColor}`}>
+                {contact.badgeKey}
+              </span>
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
+
+      <FAB
+        onClick={() => setComposing(true)}
+        icon={<PenSquare className="w-5 h-5" />}
+        label={t("messages.compose_btn")}
+      />
     </div>
   );
 }

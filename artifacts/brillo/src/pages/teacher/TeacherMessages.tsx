@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { Send, PenSquare, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { BottomSheet } from "@/components/BottomSheet";
+import { FAB } from "@/components/FAB";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
@@ -52,19 +53,9 @@ export default function TeacherMessages() {
     <div className="flex-1 overflow-y-auto">
       <div className="px-4 md:px-6 py-4 md:py-6 max-w-4xl">
 
-        {/* Header row */}
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-xs font-bold text-primary uppercase tracking-wider">
-            {t("messages.title")}
-          </h2>
-          <button
-            onClick={() => setComposing(true)}
-            className="flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full hover:bg-primary/20 transition-colors"
-          >
-            <PenSquare className="w-3.5 h-3.5" />
-            {t("messages.compose_btn")}
-          </button>
-        </div>
+        <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">
+          {t("messages.title")}
+        </h2>
 
         {/* Thread list */}
         {isLoading ? (
@@ -125,6 +116,12 @@ export default function TeacherMessages() {
           }
         />
       </BottomSheet>
+
+      <FAB
+        onClick={() => setComposing(true)}
+        icon={<PenSquare className="w-5 h-5" />}
+        label={t("messages.compose_btn")}
+      />
     </div>
   );
 }
