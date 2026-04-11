@@ -1,0 +1,198 @@
+import { Router, type IRouter } from "express";
+import { db, studentsTable, classroomsTable, parentsTable, studentParentsTable, authorizedPickupsTable, attendanceTable, billingPlansTable, studentBillingPlansTable } from "@workspace/db";
+import { eq, and, sql } from "drizzle-orm";
+import {
+  CreateStudentBody, AddStudentParentBody,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+function calcAgeMonths(dob: string): number {
+  const birth = new Date(dob);
+  const now = new Date();
+  return (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
+}
+
+async function getStudentCheckInStatus(studentId: number) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [att] = await db.select().from(attendanceTable)
+    .where(and(eq(attendanceTable.studentId, studentId), eq(attendanceTable.date, today)));
+  return {
+    isCheckedIn: !!(att?.checkInTime && !att?.checkOutTime),
+    checkInTime: att?.checkInTime?.toISOString() ?? null,
+  };
+}
+
+router.get("/students", async (req, res): Promise<void> => {
+  const classroomId = req.query.classroom_id ? Number(req.query.classroom_id) : undefined;
+  const status = req.query.status as string | undefined;
+
+  let students = await db.select({
+    student: studentsTable,
+    classroom: classroomsTable,
+  })
+    .from(studentsTable)
+    .leftJoin(classroomsTable, eq(studentsTable.classroomId, classroomsTable.id))
+    .where(classroomId ? eq(studentsTable.classroomId, classroomId) : undefined);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const result = await Promise.all(students.map(async ({ student, classroom }) => {
+    const [att] = await db.select().from(attendanceTable)
+      .where(and(eq(attendanceTable.studentId, student.id), eq(attendanceTable.date, today)));
+    const isCheckedIn = !!(att?.checkInTime && !att?.checkOutTime);
+
+    return {
+      id: student.id,
+      firstName: student.firstName,
+      lastName: student.lastName,
+      dateOfBirth: student.dateOfBirth,
+      enrollmentDate: student.enrollmentDate,
+      classroomId: student.classroomId,
+      classroomName: classroom?.name ?? "",
+      isCheckedIn,
+      checkInTime: att?.checkInTime?.toISOString() ?? null,
+      ageMonths: calcAgeMonths(student.dateOfBirth),
+    };
+  }));
+
+  const filtered = status
+    ? result.filter(s => status === "checked_in" ? s.isCheckedIn : !s.isCheckedIn)
+    : result;
+
+  res.json(filtered);
+});
+
+router.post("/students", async (req, res): Promise<void> => {
+  const parsed = CreateStudentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [school] = await db.execute(sql`SELECT id FROM schools LIMIT 1`) as any;
+  const schoolId = school.rows[0]?.id ?? 1;
+
+  const [student] = await db.insert(studentsTable).values({
+    schoolId,
+    classroomId: parsed.data.classroomId,
+    firstName: parsed.data.firstName,
+    lastName: parsed.data.lastName,
+    dateOfBirth: parsed.data.dateOfBirth,
+    enrollmentDate: parsed.data.enrollmentDate,
+  }).returning();
+
+  const [classroom] = await db.select().from(classroomsTable).where(eq(classroomsTable.id, student.classroomId));
+
+  res.status(201).json({
+    id: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    dateOfBirth: student.dateOfBirth,
+    enrollmentDate: student.enrollmentDate,
+    classroomId: student.classroomId,
+    classroomName: classroom?.name ?? "",
+    isCheckedIn: false,
+    checkInTime: null,
+    ageMonths: calcAgeMonths(student.dateOfBirth),
+  });
+});
+
+router.get("/students/:id", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, id));
+  if (!student) { res.status(404).json({ error: "Student not found" }); return; }
+
+  const [classroom] = await db.select().from(classroomsTable).where(eq(classroomsTable.id, student.classroomId));
+
+  const parentLinks = await db.select({
+    parent: parentsTable,
+    relationship: studentParentsTable.relationship,
+  })
+    .from(studentParentsTable)
+    .innerJoin(parentsTable, eq(studentParentsTable.parentId, parentsTable.id))
+    .where(eq(studentParentsTable.studentId, id));
+
+  const pickups = await db.select().from(authorizedPickupsTable).where(eq(authorizedPickupsTable.studentId, id));
+
+  const [planLink] = await db.select({
+    plan: billingPlansTable,
+  })
+    .from(studentBillingPlansTable)
+    .innerJoin(billingPlansTable, eq(studentBillingPlansTable.billingPlanId, billingPlansTable.id))
+    .where(eq(studentBillingPlansTable.studentId, id))
+    .orderBy(sql`${studentBillingPlansTable.assignedDate} DESC`)
+    .limit(1);
+
+  const { isCheckedIn, checkInTime } = await getStudentCheckInStatus(id);
+
+  res.json({
+    id: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    dateOfBirth: student.dateOfBirth,
+    enrollmentDate: student.enrollmentDate,
+    classroomId: student.classroomId,
+    classroomName: classroom?.name ?? "",
+    isCheckedIn,
+    checkInTime,
+    ageMonths: calcAgeMonths(student.dateOfBirth),
+    parents: parentLinks.map(({ parent, relationship }) => ({
+      id: parent.id,
+      firstName: parent.firstName,
+      lastName: parent.lastName,
+      email: parent.email,
+      phone: parent.phone,
+      relationship,
+      notificationPush: parent.notificationPush,
+      notificationSms: parent.notificationSms,
+      notificationEmail: parent.notificationEmail,
+    })),
+    authorizedPickups: pickups.map(p => ({ id: p.id, name: p.name, relationship: p.relationship })),
+    billingPlan: planLink?.plan ? {
+      id: planLink.plan.id,
+      name: planLink.plan.name,
+      rateCents: planLink.plan.rateCents,
+      cycle: planLink.plan.cycle,
+    } : null,
+  });
+});
+
+router.post("/students/:id/parents", async (req, res): Promise<void> => {
+  const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const parsed = AddStudentParentBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [parent] = await db.insert(parentsTable).values({
+    firstName: parsed.data.firstName,
+    lastName: parsed.data.lastName,
+    email: parsed.data.email,
+    phone: parsed.data.phone,
+  }).returning();
+
+  await db.insert(studentParentsTable).values({
+    studentId,
+    parentId: parent.id,
+    relationship: parsed.data.relationship,
+  });
+
+  res.status(201).json({ message: "Parent added successfully" });
+});
+
+router.get("/parents", async (_req, res): Promise<void> => {
+  const parents = await db.select().from(parentsTable);
+  res.json(parents.map(p => ({
+    id: p.id,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    email: p.email,
+    phone: p.phone,
+    notificationPush: p.notificationPush,
+    notificationSms: p.notificationSms,
+    notificationEmail: p.notificationEmail,
+  })));
+});
+
+export default router;

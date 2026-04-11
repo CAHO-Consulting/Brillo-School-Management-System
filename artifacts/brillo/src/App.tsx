@@ -1,0 +1,127 @@
+import { Switch, Route, Router as WouterRouter } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { RoleProvider, useRole } from "@/lib/role";
+import { Shell } from "@/components/layout/Shell";
+import { Header } from "@/components/layout/Header";
+import { BottomNav } from "@/components/layout/BottomNav";
+
+import ParentFeed from "@/pages/parent/Feed";
+import ParentMessages from "@/pages/parent/Messages";
+import ParentBilling from "@/pages/parent/Billing";
+import ParentDocuments from "@/pages/parent/Documents";
+
+import TeacherAttendance from "@/pages/teacher/Attendance";
+import InfantLogs from "@/pages/teacher/InfantLogs";
+import TeacherActivity from "@/pages/teacher/Activity";
+import TeacherClock from "@/pages/teacher/Clock";
+
+import AdminDashboard from "@/pages/admin/Dashboard";
+import AdminStudents from "@/pages/admin/Students";
+import AdminStaff from "@/pages/admin/Staff";
+import AdminBilling from "@/pages/admin/Billing";
+import AdminDocuments from "@/pages/admin/Documents";
+
+import SuperAdminSettings from "@/pages/superadmin/Settings";
+
+import NotFound from "@/pages/not-found";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 10_000,
+    },
+  },
+});
+
+function AppRoutes() {
+  const { role } = useRole();
+
+  switch (role) {
+    case "parent":
+      return (
+        <Switch>
+          <Route path="/" component={ParentFeed} />
+          <Route path="/messages" component={ParentMessages} />
+          <Route path="/billing" component={ParentBilling} />
+          <Route path="/documents" component={ParentDocuments} />
+          <Route component={NotFound} />
+        </Switch>
+      );
+    case "teacher":
+      return (
+        <Switch>
+          <Route path="/" component={TeacherAttendance} />
+          <Route path="/attendance" component={TeacherAttendance} />
+          <Route path="/infant-logs" component={InfantLogs} />
+          <Route path="/activity" component={TeacherActivity} />
+          <Route path="/clock" component={TeacherClock} />
+          <Route component={NotFound} />
+        </Switch>
+      );
+    case "elevated_teacher":
+      return (
+        <Switch>
+          <Route path="/" component={TeacherAttendance} />
+          <Route path="/attendance" component={TeacherAttendance} />
+          <Route path="/infant-logs" component={InfantLogs} />
+          <Route path="/activity" component={TeacherActivity} />
+          <Route path="/messages" component={ParentMessages} />
+          <Route path="/clock" component={TeacherClock} />
+          <Route component={NotFound} />
+        </Switch>
+      );
+    case "admin":
+      return (
+        <Switch>
+          <Route path="/" component={AdminDashboard} />
+          <Route path="/students" component={AdminStudents} />
+          <Route path="/staff" component={AdminStaff} />
+          <Route path="/billing" component={AdminBilling} />
+          <Route path="/documents" component={AdminDocuments} />
+          <Route component={NotFound} />
+        </Switch>
+      );
+    case "super_admin":
+      return (
+        <Switch>
+          <Route path="/" component={AdminDashboard} />
+          <Route path="/students" component={AdminStudents} />
+          <Route path="/staff" component={AdminStaff} />
+          <Route path="/billing" component={AdminBilling} />
+          <Route path="/settings" component={SuperAdminSettings} />
+          <Route component={NotFound} />
+        </Switch>
+      );
+    default:
+      return null;
+  }
+}
+
+function AppContent() {
+  return (
+    <Shell>
+      <Header />
+      <main className="flex-1 flex flex-col overflow-hidden">
+        <AppRoutes />
+      </main>
+      <BottomNav />
+    </Shell>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RoleProvider>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <AppContent />
+        </WouterRouter>
+        <Toaster />
+      </RoleProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

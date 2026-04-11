@@ -1,0 +1,16 @@
+import { pgTable, serial, text, integer } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const classroomsTable = pgTable("classrooms", {
+  id: serial("id").primaryKey(),
+  schoolId: integer("school_id").notNull(),
+  name: text("name").notNull(),
+  minAgeMonths: integer("min_age_months").notNull(),
+  maxAgeMonths: integer("max_age_months").notNull(),
+  capacity: integer("capacity").notNull(),
+});
+
+export const insertClassroomSchema = createInsertSchema(classroomsTable).omit({ id: true });
+export type InsertClassroom = z.infer<typeof insertClassroomSchema>;
+export type Classroom = typeof classroomsTable.$inferSelect;

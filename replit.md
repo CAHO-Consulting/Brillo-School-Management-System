@@ -1,8 +1,8 @@
-# Workspace
+# Brillo — Sunrise Montessori School Management System
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+Full-stack Montessori school management app for Sunrise Montessori, Austin TX. Built as a pnpm monorepo with TypeScript.
 
 ## Stack
 
@@ -12,16 +12,83 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
+- **Validation**: Zod (v4), drizzle-zod
+- **Frontend**: React + Vite + TailwindCSS + shadcn/ui
+- **State**: TanStack Query (react-query)
+- **Routing**: Wouter
+- **Toasts**: shadcn useToast hook (`import { toast } from "@/hooks/use-toast"`)
 - **Build**: esbuild (CJS bundle)
+
+## App Architecture
+
+### Artifacts
+- `artifacts/api-server` — Express REST API on port 8080 (proxied to port 80 at `/api/`)
+- `artifacts/brillo` — React + Vite frontend on port 24690 (proxied to port 80 at `/`)
+
+### Design System
+- Fonts: Fraunces (serif brand), DM Sans (body)
+- Colors: warm cream background (#F5F0EB), terracotta accent (#C47B5A), sage green, warm gray
+- Mobile-first layout (~390px), iOS-inspired cards/nav
+
+## Persona / Demo IDs (after seed)
+
+After `TRUNCATE ... RESTART IDENTITY CASCADE`, IDs reset to:
+
+| Persona | Name | ID | Notes |
+|---|---|---|---|
+| Parent | Isabella Martinez | parentId=1, studentId=1 | Luna Martinez's mom |
+| Teacher | Elena Voss | staffId=1, classroomId=1 | Infant I |
+| Lead Teacher | Priya Sharma | staffId=3, classroomId=3 | Toddler |
+| Admin | Diana Walsh | staffId=5 | Administrator |
+| Super Admin | Sam Torres | staffId=6 | Super Admin |
+
+**Classrooms**: Infant I=1, Infant II=2, Toddler=3, Primary=4
+**Students**: Luna=1, Mateo=2, Sofia=3, Oliver=4, Daria=5, Finn=6, Amara=7, Noah=8
+
+## Role-Based Views
+
+| Role | Pages |
+|---|---|
+| Parent | Feed, Messages, Billing, Documents |
+| Teacher | Attendance, InfantLogs, Activity, Clock |
+| Lead Teacher | Attendance, InfantLogs, Activity, Messages, Clock |
+| Admin | Dashboard, Students, Staff, Billing, Documents |
+| Super Admin | Dashboard, Students, Staff, Billing, Settings |
+
+## Key API Routes
+
+- `GET /api/seed` — Truncate + reseed with demo data (IDs reset from 1)
+- `GET /api/classrooms` — All classrooms with occupancy
+- `GET /api/students?classroomId=X` — Students by classroom
+- `GET /api/attendance/classroom/:classroomId?date=YYYY-MM-DD`
+- `POST /api/attendance/check-in` — `{ studentId, dropOffPerson }`
+- `POST /api/attendance/check-out` — `{ studentId, pickupPerson, pickupAuthorized }`
+- `GET /api/activity?studentId=X` or `/api/activity/classroom/:classroomId`
+- `GET /api/infant-logs/:studentId` or `/api/infant-logs/classroom/:classroomId`
+- `POST /api/infant-logs`
+- `GET /api/invoices?parentId=X&studentId=Y&status=Z`
+- `GET /api/messages/:userId?userType=parent|staff`
+- `GET /api/messages/thread/:userId/:recipientId?userType=X`
+- `GET /api/staff` — All staff with clock-in status
+- `GET /api/staff/:id/hours-summary?startDate=X&endDate=Y`
+- `GET /api/staff/:id/clock-records?weeks=N`
+- `GET /api/staff/clock-records?date=YYYY-MM-DD` — All staff for a date
+- `POST /api/staff/:id/clock-in` / `POST /api/staff/:id/clock-out`
+- `GET /api/dashboard` — Admin dashboard stats
+- `GET /api/documents?studentId=X`
+- `GET /api/announcements`
 
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Important Notes
+
+- No auth — role switcher in header dropdown only
+- Toast system: `import { toast } from "@/hooks/use-toast"` with `toast({ title: "..." })` or `toast({ title: "...", variant: "destructive" })`
+- API server runs at port 8080, proxied to port 80 at `/api/`
+- After any API changes: run `cd artifacts/api-server && pnpm run build`, then restart the "artifacts/api-server: API Server" workflow, then call `/api/seed`
+- Seed uses TRUNCATE RESTART IDENTITY CASCADE to reset all IDs to 1 on every seed

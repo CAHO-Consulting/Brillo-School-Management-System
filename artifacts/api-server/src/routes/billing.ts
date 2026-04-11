@@ -1,0 +1,222 @@
+import { Router, type IRouter } from "express";
+import { db, billingPlansTable, feePlansTable, invoicesTable, invoiceLineItemsTable, studentsTable, studentParentsTable } from "@workspace/db";
+import { eq, and, sql, or } from "drizzle-orm";
+import { CreateBillingPlanBody, CreateFeePlanBody, CreateInvoiceBody, UpdateInvoiceBody } from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+router.get("/billing-plans", async (_req, res): Promise<void> => {
+  const plans = await db.select().from(billingPlansTable);
+  res.json(plans.map(p => ({
+    id: p.id,
+    name: p.name,
+    rateCents: p.rateCents,
+    cycle: p.cycle,
+  })));
+});
+
+router.post("/billing-plans", async (req, res): Promise<void> => {
+  const parsed = CreateBillingPlanBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const schoolResult = await db.execute(sql`SELECT id FROM schools LIMIT 1`);
+  const schoolId = Number((schoolResult.rows[0] as any)?.id ?? 1);
+
+  const [plan] = await db.insert(billingPlansTable).values({
+    schoolId,
+    name: parsed.data.name,
+    rateCents: parsed.data.rateCents,
+    cycle: parsed.data.cycle,
+  }).returning();
+
+  res.status(201).json({ id: plan.id, name: plan.name, rateCents: plan.rateCents, cycle: plan.cycle });
+});
+
+router.get("/fee-plans", async (_req, res): Promise<void> => {
+  const plans = await db.select().from(feePlansTable);
+  res.json(plans.map(p => ({
+    id: p.id,
+    name: p.name,
+    amountCents: p.amountCents,
+    feeType: p.feeType,
+    recurrenceCycle: p.recurrenceCycle ?? null,
+  })));
+});
+
+router.post("/fee-plans", async (req, res): Promise<void> => {
+  const parsed = CreateFeePlanBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const schoolResult = await db.execute(sql`SELECT id FROM schools LIMIT 1`);
+  const schoolId = Number((schoolResult.rows[0] as any)?.id ?? 1);
+
+  const [plan] = await db.insert(feePlansTable).values({
+    schoolId,
+    name: parsed.data.name,
+    amountCents: parsed.data.amountCents,
+    feeType: parsed.data.feeType,
+    recurrenceCycle: parsed.data.recurrenceCycle ?? null,
+  }).returning();
+
+  res.status(201).json({
+    id: plan.id,
+    name: plan.name,
+    amountCents: plan.amountCents,
+    feeType: plan.feeType,
+    recurrenceCycle: plan.recurrenceCycle ?? null,
+  });
+});
+
+router.get("/invoices", async (req, res): Promise<void> => {
+  const status = req.query.status as string | undefined;
+  const studentId = req.query.studentId ? Number(req.query.studentId) : req.query.student_id ? Number(req.query.student_id) : undefined;
+  const parentId = req.query.parentId ? Number(req.query.parentId) : undefined;
+
+  let invoices = await db.select({
+    invoice: invoicesTable,
+    student: studentsTable,
+  })
+    .from(invoicesTable)
+    .leftJoin(studentsTable, eq(invoicesTable.studentId, studentsTable.id))
+    .orderBy(sql`${invoicesTable.issuedDate} DESC`);
+
+  if (status && status !== "all") {
+    invoices = invoices.filter(({ invoice }) => invoice.status === status);
+  }
+  if (studentId) {
+    invoices = invoices.filter(({ invoice }) => invoice.studentId === studentId);
+  }
+  if (parentId) {
+    const studentLinks = await db.select({ studentId: studentParentsTable.studentId })
+      .from(studentParentsTable)
+      .where(eq(studentParentsTable.parentId, parentId));
+    const studentIds = studentLinks.map(r => r.studentId);
+    if (studentIds.length > 0) {
+      invoices = invoices.filter(({ invoice }) => studentIds.includes(invoice.studentId));
+    } else {
+      invoices = [];
+    }
+  }
+
+  res.json(invoices.map(({ invoice, student }) => ({
+    id: invoice.id,
+    studentId: invoice.studentId,
+    studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown",
+    billingPlanId: invoice.billingPlanId ?? null,
+    issuedDate: invoice.issuedDate,
+    dueDate: invoice.dueDate,
+    status: invoice.status,
+    totalCents: invoice.totalCents,
+    paymentReference: invoice.paymentReference ?? null,
+  })));
+});
+
+router.get("/students/:id/invoices", async (req, res): Promise<void> => {
+  const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, studentId));
+  const invoices = await db.select().from(invoicesTable)
+    .where(eq(invoicesTable.studentId, studentId))
+    .orderBy(sql`${invoicesTable.issuedDate} DESC`);
+
+  res.json(invoices.map(inv => ({
+    id: inv.id,
+    studentId: inv.studentId,
+    studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown",
+    billingPlanId: inv.billingPlanId ?? null,
+    issuedDate: inv.issuedDate,
+    dueDate: inv.dueDate,
+    status: inv.status,
+    totalCents: inv.totalCents,
+    paymentReference: inv.paymentReference ?? null,
+  })));
+});
+
+router.post("/invoices", async (req, res): Promise<void> => {
+  const parsed = CreateInvoiceBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [plan] = await db.select().from(billingPlansTable).where(eq(billingPlansTable.id, parsed.data.billingPlanId));
+  if (!plan) { res.status(404).json({ error: "Billing plan not found" }); return; }
+
+  const schoolResult = await db.execute(sql`SELECT payment_reference FROM schools LIMIT 1`);
+  const paymentRef = (schoolResult.rows[0] as any)?.payment_reference ?? null;
+
+  const [invoice] = await db.insert(invoicesTable).values({
+    studentId: parsed.data.studentId,
+    billingPlanId: parsed.data.billingPlanId,
+    issuedDate: new Date().toISOString().slice(0, 10),
+    dueDate: parsed.data.dueDate,
+    status: "due",
+    totalCents: plan.rateCents,
+    paymentReference: paymentRef,
+  }).returning();
+
+  await db.insert(invoiceLineItemsTable).values({
+    invoiceId: invoice.id,
+    description: `${plan.name} Tuition`,
+    amountCents: plan.rateCents,
+    lineType: "tuition",
+  });
+
+  const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, parsed.data.studentId));
+
+  res.status(201).json({
+    id: invoice.id,
+    studentId: invoice.studentId,
+    studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown",
+    billingPlanId: invoice.billingPlanId ?? null,
+    issuedDate: invoice.issuedDate,
+    dueDate: invoice.dueDate,
+    status: invoice.status,
+    totalCents: invoice.totalCents,
+    paymentReference: invoice.paymentReference ?? null,
+  });
+});
+
+router.patch("/invoices/:id", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const parsed = UpdateInvoiceBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [invoice] = await db.update(invoicesTable)
+    .set({ status: parsed.data.status })
+    .where(eq(invoicesTable.id, id))
+    .returning();
+
+  if (!invoice) { res.status(404).json({ error: "Invoice not found" }); return; }
+
+  const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, invoice.studentId));
+
+  res.json({
+    id: invoice.id,
+    studentId: invoice.studentId,
+    studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown",
+    billingPlanId: invoice.billingPlanId ?? null,
+    issuedDate: invoice.issuedDate,
+    dueDate: invoice.dueDate,
+    status: invoice.status,
+    totalCents: invoice.totalCents,
+    paymentReference: invoice.paymentReference ?? null,
+  });
+});
+
+router.get("/invoices/:id/line-items", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const items = await db.select().from(invoiceLineItemsTable).where(eq(invoiceLineItemsTable.invoiceId, id));
+
+  res.json(items.map(item => ({
+    id: item.id,
+    invoiceId: item.invoiceId,
+    description: item.description,
+    amountCents: item.amountCents,
+    lineType: item.lineType,
+  })));
+});
+
+export default router;

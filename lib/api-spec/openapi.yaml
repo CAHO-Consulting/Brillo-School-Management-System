@@ -3,20 +3,46 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Brillo — Montessori School Management System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: seed
+    description: Seed/demo data
+  - name: students
+    description: Student management
+  - name: attendance
+    description: Attendance and check-in/out
+  - name: staff
+    description: Staff management
+  - name: clock
+    description: Clock in/out records
+  - name: activity
+    description: Activity posts and infant logs
+  - name: billing
+    description: Billing plans, fee plans, invoices
+  - name: messages
+    description: Messages and announcements
+  - name: classrooms
+    description: Classroom management
+  - name: dashboard
+    description: Dashboard summary
+  - name: school
+    description: School settings
+  - name: audit
+    description: Audit log
+  - name: documents
+    description: Document management
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +50,818 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /seed:
+    get:
+      operationId: resetSeed
+      tags: [seed]
+      summary: Reset and re-seed all demo data
+      responses:
+        "200":
+          description: Seed complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /classrooms:
+    get:
+      operationId: listClassrooms
+      tags: [classrooms]
+      summary: List classrooms with occupancy
+      responses:
+        "200":
+          description: List of classrooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Classroom"
+
+  /students:
+    get:
+      operationId: listStudents
+      tags: [students]
+      summary: List all students
+      parameters:
+        - name: classroom_id
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [checked_in, checked_out]
+      responses:
+        "200":
+          description: List of students
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Student"
+    post:
+      operationId: createStudent
+      tags: [students]
+      summary: Create a new student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentBody"
+      responses:
+        "201":
+          description: Created student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+
+  /students/{id}:
+    get:
+      operationId: getStudent
+      tags: [students]
+      summary: Get student profile with all relations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Student profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentProfile"
+
+  /students/{id}/activity:
+    get:
+      operationId: getStudentActivity
+      tags: [students]
+      summary: Get activity feed for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Activity posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityPost"
+
+  /students/{id}/infant-logs:
+    get:
+      operationId: getStudentInfantLogs
+      tags: [students]
+      summary: Get infant logs for a student (today)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Infant logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InfantLog"
+
+  /students/{id}/invoices:
+    get:
+      operationId: getStudentInvoices
+      tags: [students]
+      summary: Get invoices for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+
+  /students/{id}/documents:
+    get:
+      operationId: getStudentDocuments
+      tags: [students]
+      summary: Get documents for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Document"
+    post:
+      operationId: uploadStudentDocument
+      tags: [documents]
+      summary: Upload document for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadDocumentBody"
+      responses:
+        "201":
+          description: Uploaded document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+
+  /students/{id}/parents:
+    post:
+      operationId: addStudentParent
+      tags: [students]
+      summary: Add a parent to a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddParentBody"
+      responses:
+        "201":
+          description: Created parent link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /attendance/checkin:
+    post:
+      operationId: checkInStudent
+      tags: [attendance]
+      summary: Check in a student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInBody"
+      responses:
+        "200":
+          description: Check-in recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+
+  /attendance/checkout:
+    post:
+      operationId: checkOutStudent
+      tags: [attendance]
+      summary: Check out a student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckOutBody"
+      responses:
+        "200":
+          description: Check-out recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+
+  /attendance/absence:
+    post:
+      operationId: logAbsence
+      tags: [attendance]
+      summary: Log absence reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AbsenceBody"
+      responses:
+        "200":
+          description: Absence logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /attendance/today:
+    get:
+      operationId: getTodayAttendance
+      tags: [attendance]
+      summary: Get today's attendance for all students
+      responses:
+        "200":
+          description: Today's attendance records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceRecord"
+
+  /staff:
+    get:
+      operationId: listStaff
+      tags: [staff]
+      summary: List all staff members
+      responses:
+        "200":
+          description: List of staff
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffMember"
+    post:
+      operationId: createStaff
+      tags: [staff]
+      summary: Create a staff member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStaffBody"
+      responses:
+        "201":
+          description: Created staff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+
+  /staff/{id}/clock-records:
+    get:
+      operationId: getStaffClockRecords
+      tags: [clock]
+      summary: Get clock records for a staff member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: weeks
+          in: query
+          schema:
+            type: integer
+            default: 4
+      responses:
+        "200":
+          description: Clock records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClockRecord"
+
+  /staff/{id}/clock-in:
+    post:
+      operationId: clockIn
+      tags: [clock]
+      summary: Clock in a staff member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Clocked in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClockRecord"
+
+  /staff/{id}/clock-out:
+    post:
+      operationId: clockOut
+      tags: [clock]
+      summary: Clock out a staff member
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Clocked out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClockRecord"
+
+  /staff/{id}/hours:
+    get:
+      operationId: getStaffHours
+      tags: [clock]
+      summary: Get staff weekly hours summary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Hours summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoursSummary"
+
+  /clock-records/{id}:
+    patch:
+      operationId: updateClockRecord
+      tags: [clock]
+      summary: Admin edit a clock record (audit logged)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClockRecordBody"
+      responses:
+        "200":
+          description: Updated clock record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClockRecord"
+
+  /activity-posts:
+    post:
+      operationId: createActivityPost
+      tags: [activity]
+      summary: Create an activity post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateActivityPostBody"
+      responses:
+        "201":
+          description: Created post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPost"
+
+  /infant-logs:
+    post:
+      operationId: createInfantLog
+      tags: [activity]
+      summary: Create an infant log entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInfantLogBody"
+      responses:
+        "201":
+          description: Created log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InfantLog"
+
+  /billing-plans:
+    get:
+      operationId: listBillingPlans
+      tags: [billing]
+      summary: List billing plans
+      responses:
+        "200":
+          description: List of billing plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BillingPlan"
+    post:
+      operationId: createBillingPlan
+      tags: [billing]
+      summary: Create a billing plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBillingPlanBody"
+      responses:
+        "201":
+          description: Created billing plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingPlan"
+
+  /fee-plans:
+    get:
+      operationId: listFeePlans
+      tags: [billing]
+      summary: List fee plans
+      responses:
+        "200":
+          description: List of fee plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FeePlan"
+    post:
+      operationId: createFeePlan
+      tags: [billing]
+      summary: Create a fee plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFeePlanBody"
+      responses:
+        "201":
+          description: Created fee plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeePlan"
+
+  /invoices:
+    get:
+      operationId: listInvoices
+      tags: [billing]
+      summary: List all invoices
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, draft, due, paid, overdue]
+        - name: student_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+    post:
+      operationId: createInvoice
+      tags: [billing]
+      summary: Generate invoice for a student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceBody"
+      responses:
+        "201":
+          description: Created invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+
+  /invoices/{id}:
+    patch:
+      operationId: updateInvoice
+      tags: [billing]
+      summary: Update invoice status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInvoiceBody"
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+
+  /invoices/{id}/line-items:
+    get:
+      operationId: getInvoiceLineItems
+      tags: [billing]
+      summary: Get line items for an invoice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Line items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvoiceLineItem"
+
+  /messages/{userId}:
+    get:
+      operationId: getMessages
+      tags: [messages]
+      summary: Get message threads for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: userType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [staff, parent]
+      responses:
+        "200":
+          description: Message threads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessageThread"
+
+  /messages:
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send a direct message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageBody"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /messages/thread/{userId}/{recipientId}:
+    get:
+      operationId: getMessageThread
+      tags: [messages]
+      summary: Get messages in a thread
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: recipientId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: userType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [staff, parent]
+      responses:
+        "200":
+          description: Thread messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
+  /announcements:
+    post:
+      operationId: sendAnnouncement
+      tags: [messages]
+      summary: Send an announcement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendAnnouncementBody"
+      responses:
+        "201":
+          description: Announcement sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+    get:
+      operationId: listAnnouncements
+      tags: [messages]
+      summary: List announcements
+      parameters:
+        - name: target
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Announcements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Announcement"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get today's dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /audit-log:
+    get:
+      operationId: getAuditLog
+      tags: [audit]
+      summary: List audit log entries
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLogEntry"
+
+  /school/settings:
+    get:
+      operationId: getSchoolSettings
+      tags: [school]
+      summary: Get school settings
+      responses:
+        "200":
+          description: School settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchoolSettings"
+    patch:
+      operationId: updateSchoolSettings
+      tags: [school]
+      summary: Update school settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSchoolSettingsBody"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchoolSettings"
+
+  /parents:
+    get:
+      operationId: listParents
+      tags: [students]
+      summary: List all parents
+      responses:
+        "200":
+          description: List of parents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Parent"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +872,1002 @@ components:
       required:
         - status
 
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    Classroom:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        minAgeMonths:
+          type: integer
+        maxAgeMonths:
+          type: integer
+        capacity:
+          type: integer
+        checkedInCount:
+          type: integer
+        isInfantRoom:
+          type: boolean
+      required:
+        - id
+        - name
+        - minAgeMonths
+        - maxAgeMonths
+        - capacity
+        - checkedInCount
+        - isInfantRoom
+
+    Student:
+      type: object
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dateOfBirth:
+          type: string
+        enrollmentDate:
+          type: string
+        classroomId:
+          type: integer
+        classroomName:
+          type: string
+        isCheckedIn:
+          type: boolean
+        checkInTime:
+          type: string
+          nullable: true
+        ageMonths:
+          type: integer
+      required:
+        - id
+        - firstName
+        - lastName
+        - dateOfBirth
+        - enrollmentDate
+        - classroomId
+        - classroomName
+        - isCheckedIn
+        - ageMonths
+
+    StudentProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dateOfBirth:
+          type: string
+        enrollmentDate:
+          type: string
+        classroomId:
+          type: integer
+        classroomName:
+          type: string
+        isCheckedIn:
+          type: boolean
+        ageMonths:
+          type: integer
+        parents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Parent"
+        authorizedPickups:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuthorizedPickup"
+        billingPlan:
+          $ref: "#/components/schemas/BillingPlan"
+          nullable: true
+      required:
+        - id
+        - firstName
+        - lastName
+        - dateOfBirth
+        - enrollmentDate
+        - classroomId
+        - classroomName
+        - isCheckedIn
+        - ageMonths
+        - parents
+        - authorizedPickups
+
+    Parent:
+      type: object
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        relationship:
+          type: string
+          nullable: true
+        notificationPush:
+          type: boolean
+        notificationSms:
+          type: boolean
+        notificationEmail:
+          type: boolean
+      required:
+        - id
+        - firstName
+        - lastName
+        - email
+        - phone
+        - notificationPush
+        - notificationSms
+        - notificationEmail
+
+    AuthorizedPickup:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        relationship:
+          type: string
+      required:
+        - id
+        - name
+        - relationship
+
+    StaffMember:
+      type: object
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [teacher, elevated_teacher, administrator, super_admin]
+        classroomId:
+          type: integer
+          nullable: true
+        classroomName:
+          type: string
+          nullable: true
+        startDate:
+          type: string
+        isClockedIn:
+          type: boolean
+        clockInTime:
+          type: string
+          nullable: true
+      required:
+        - id
+        - firstName
+        - lastName
+        - email
+        - phone
+        - role
+        - startDate
+        - isClockedIn
+
+    ClockRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        staffId:
+          type: integer
+        clockIn:
+          type: string
+        clockOut:
+          type: string
+          nullable: true
+        totalHours:
+          type: number
+          nullable: true
+        editedBy:
+          type: integer
+          nullable: true
+        editedAt:
+          type: string
+          nullable: true
+      required:
+        - id
+        - staffId
+        - clockIn
+
+    HoursSummary:
+      type: object
+      properties:
+        currentWeekHours:
+          type: number
+        dailyBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              hours:
+                type: number
+            required:
+              - date
+              - hours
+        previousWeeks:
+          type: array
+          items:
+            type: object
+            properties:
+              weekStart:
+                type: string
+              totalHours:
+                type: number
+            required:
+              - weekStart
+              - totalHours
+      required:
+        - currentWeekHours
+        - dailyBreakdown
+        - previousWeeks
+
+    AttendanceRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        date:
+          type: string
+        checkInTime:
+          type: string
+          nullable: true
+        checkOutTime:
+          type: string
+          nullable: true
+        dropOffPerson:
+          type: string
+          nullable: true
+        pickupPerson:
+          type: string
+          nullable: true
+        pickupAuthorized:
+          type: boolean
+          nullable: true
+        absenceReason:
+          type: string
+          nullable: true
+      required:
+        - id
+        - studentId
+        - studentName
+        - date
+
+    ActivityPost:
+      type: object
+      properties:
+        id:
+          type: integer
+        staffId:
+          type: integer
+        staffName:
+          type: string
+        content:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        studentIds:
+          type: array
+          items:
+            type: integer
+      required:
+        - id
+        - staffId
+        - staffName
+        - content
+        - createdAt
+        - studentIds
+
+    InfantLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        staffId:
+          type: integer
+        staffName:
+          type: string
+        logType:
+          type: string
+          enum: [feeding, diaper, nap, health_check]
+        loggedAt:
+          type: string
+        feedingType:
+          type: string
+          nullable: true
+          enum: [breast_milk, formula, solids, null]
+        feedingAmountMl:
+          type: number
+          nullable: true
+        diaperType:
+          type: string
+          nullable: true
+          enum: [wet, bm, both, null]
+        napStart:
+          type: string
+          nullable: true
+        napEnd:
+          type: string
+          nullable: true
+        sleepPosition:
+          type: string
+          nullable: true
+          enum: [back, side, stomach, null]
+        healthNote:
+          type: string
+          nullable: true
+      required:
+        - id
+        - studentId
+        - staffId
+        - staffName
+        - logType
+        - loggedAt
+
+    BillingPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        rateCents:
+          type: integer
+        cycle:
+          type: string
+          enum: [weekly, biweekly, monthly, every6months, annually]
+      required:
+        - id
+        - name
+        - rateCents
+        - cycle
+
+    FeePlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        amountCents:
+          type: integer
+        feeType:
+          type: string
+          enum: [one_time, recurring]
+        recurrenceCycle:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
+        - amountCents
+        - feeType
+
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        billingPlanId:
+          type: integer
+          nullable: true
+        issuedDate:
+          type: string
+        dueDate:
+          type: string
+        status:
+          type: string
+          enum: [draft, due, paid, overdue]
+        totalCents:
+          type: integer
+        paymentReference:
+          type: string
+          nullable: true
+      required:
+        - id
+        - studentId
+        - studentName
+        - issuedDate
+        - dueDate
+        - status
+        - totalCents
+
+    InvoiceLineItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        invoiceId:
+          type: integer
+        description:
+          type: string
+        amountCents:
+          type: integer
+        lineType:
+          type: string
+          enum: [tuition, fee, adjustment]
+      required:
+        - id
+        - invoiceId
+        - description
+        - amountCents
+        - lineType
+
+    Document:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        uploadedById:
+          type: integer
+        uploadedByType:
+          type: string
+          enum: [staff, parent]
+        fileName:
+          type: string
+        fileUrl:
+          type: string
+          nullable: true
+        documentType:
+          type: string
+        uploadDate:
+          type: string
+        expirationDate:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [valid, expiring_soon, expired]
+      required:
+        - id
+        - studentId
+        - uploadedById
+        - uploadedByType
+        - fileName
+        - documentType
+        - uploadDate
+        - status
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        senderId:
+          type: integer
+        senderType:
+          type: string
+          enum: [staff, parent]
+        senderName:
+          type: string
+        recipientId:
+          type: integer
+        recipientType:
+          type: string
+          enum: [staff, parent]
+        content:
+          type: string
+        sentAt:
+          type: string
+        readAt:
+          type: string
+          nullable: true
+      required:
+        - id
+        - senderId
+        - senderType
+        - senderName
+        - recipientId
+        - recipientType
+        - content
+        - sentAt
+
+    MessageThread:
+      type: object
+      properties:
+        recipientId:
+          type: integer
+        recipientType:
+          type: string
+          enum: [staff, parent]
+        recipientName:
+          type: string
+        lastMessage:
+          type: string
+        lastMessageAt:
+          type: string
+        unreadCount:
+          type: integer
+        studentName:
+          type: string
+          nullable: true
+      required:
+        - recipientId
+        - recipientType
+        - recipientName
+        - lastMessage
+        - lastMessageAt
+        - unreadCount
+
+    Announcement:
+      type: object
+      properties:
+        id:
+          type: integer
+        staffId:
+          type: integer
+        staffName:
+          type: string
+        target:
+          type: string
+          enum: [all_families, classroom, all_staff]
+        classroomId:
+          type: integer
+          nullable: true
+        content:
+          type: string
+        sentAt:
+          type: string
+      required:
+        - id
+        - staffId
+        - staffName
+        - target
+        - content
+        - sentAt
+
+    DashboardStats:
+      type: object
+      properties:
+        totalCheckedIn:
+          type: integer
+        staffClockedIn:
+          type: integer
+        pendingDocumentExpirations:
+          type: integer
+        unpaidInvoicesCount:
+          type: integer
+        unpaidInvoicesTotalCents:
+          type: integer
+        classroomOccupancy:
+          type: array
+          items:
+            type: object
+            properties:
+              classroomId:
+                type: integer
+              classroomName:
+                type: string
+              checkedIn:
+                type: integer
+              capacity:
+                type: integer
+            required:
+              - classroomId
+              - classroomName
+              - checkedIn
+              - capacity
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityPost"
+      required:
+        - totalCheckedIn
+        - staffClockedIn
+        - pendingDocumentExpirations
+        - unpaidInvoicesCount
+        - unpaidInvoicesTotalCents
+        - classroomOccupancy
+        - recentActivity
+
+    AuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        staffId:
+          type: integer
+        staffName:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: integer
+        oldValue:
+          type: string
+          nullable: true
+        newValue:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - staffId
+        - staffName
+        - action
+        - entityType
+        - entityId
+        - createdAt
+
+    SchoolSettings:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        timezone:
+          type: string
+        photoRetentionHours:
+          type: integer
+        latePickupGraceMinutes:
+          type: integer
+        paymentReference:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
+        - address
+        - timezone
+        - photoRetentionHours
+        - latePickupGraceMinutes
+
+    CreateStudentBody:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dateOfBirth:
+          type: string
+        classroomId:
+          type: integer
+        enrollmentDate:
+          type: string
+      required:
+        - firstName
+        - lastName
+        - dateOfBirth
+        - classroomId
+        - enrollmentDate
+
+    AddParentBody:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        relationship:
+          type: string
+      required:
+        - firstName
+        - lastName
+        - email
+        - phone
+        - relationship
+
+    CheckInBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        dropOffPerson:
+          type: string
+      required:
+        - studentId
+        - dropOffPerson
+
+    CheckOutBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        pickupPerson:
+          type: string
+        pickupAuthorized:
+          type: boolean
+      required:
+        - studentId
+        - pickupPerson
+        - pickupAuthorized
+
+    AbsenceBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        reason:
+          type: string
+          enum: [sick, vacation, appointment, other]
+      required:
+        - studentId
+        - reason
+
+    CreateStaffBody:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [teacher, elevated_teacher, administrator, super_admin]
+        classroomId:
+          type: integer
+          nullable: true
+        startDate:
+          type: string
+      required:
+        - firstName
+        - lastName
+        - email
+        - phone
+        - role
+        - startDate
+
+    UpdateClockRecordBody:
+      type: object
+      properties:
+        clockIn:
+          type: string
+        clockOut:
+          type: string
+          nullable: true
+        editedById:
+          type: integer
+      required:
+        - clockIn
+        - editedById
+
+    CreateActivityPostBody:
+      type: object
+      properties:
+        staffId:
+          type: integer
+        content:
+          type: string
+        photoUrl:
+          type: string
+          nullable: true
+        studentIds:
+          type: array
+          items:
+            type: integer
+      required:
+        - staffId
+        - content
+        - studentIds
+
+    CreateInfantLogBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        staffId:
+          type: integer
+        logType:
+          type: string
+          enum: [feeding, diaper, nap, health_check]
+        feedingType:
+          type: string
+          nullable: true
+        feedingAmountMl:
+          type: number
+          nullable: true
+        diaperType:
+          type: string
+          nullable: true
+        napStart:
+          type: string
+          nullable: true
+        napEnd:
+          type: string
+          nullable: true
+        sleepPosition:
+          type: string
+          nullable: true
+        healthNote:
+          type: string
+          nullable: true
+      required:
+        - studentId
+        - staffId
+        - logType
+
+    CreateBillingPlanBody:
+      type: object
+      properties:
+        name:
+          type: string
+        rateCents:
+          type: integer
+        cycle:
+          type: string
+          enum: [weekly, biweekly, monthly, every6months, annually]
+      required:
+        - name
+        - rateCents
+        - cycle
+
+    CreateFeePlanBody:
+      type: object
+      properties:
+        name:
+          type: string
+        amountCents:
+          type: integer
+        feeType:
+          type: string
+          enum: [one_time, recurring]
+        recurrenceCycle:
+          type: string
+          nullable: true
+      required:
+        - name
+        - amountCents
+        - feeType
+
+    CreateInvoiceBody:
+      type: object
+      properties:
+        studentId:
+          type: integer
+        billingPlanId:
+          type: integer
+        dueDate:
+          type: string
+      required:
+        - studentId
+        - billingPlanId
+        - dueDate
+
+    UpdateInvoiceBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [draft, due, paid, overdue]
+      required:
+        - status
+
+    UploadDocumentBody:
+      type: object
+      properties:
+        uploadedById:
+          type: integer
+        uploadedByType:
+          type: string
+          enum: [staff, parent]
+        fileName:
+          type: string
+        fileUrl:
+          type: string
+          nullable: true
+        documentType:
+          type: string
+        expirationDate:
+          type: string
+          nullable: true
+      required:
+        - uploadedById
+        - uploadedByType
+        - fileName
+        - documentType
+
+    SendMessageBody:
+      type: object
+      properties:
+        senderId:
+          type: integer
+        senderType:
+          type: string
+          enum: [staff, parent]
+        recipientId:
+          type: integer
+        recipientType:
+          type: string
+          enum: [staff, parent]
+        content:
+          type: string
+      required:
+        - senderId
+        - senderType
+        - recipientId
+        - recipientType
+        - content
+
+    SendAnnouncementBody:
+      type: object
+      properties:
+        staffId:
+          type: integer
+        target:
+          type: string
+          enum: [all_families, classroom, all_staff]
+        classroomId:
+          type: integer
+          nullable: true
+        content:
+          type: string
+      required:
+        - staffId
+        - target
+        - content
+
+    UpdateSchoolSettingsBody:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        timezone:
+          type: string
+        photoRetentionHours:
+          type: integer
+        latePickupGraceMinutes:
+          type: integer
+        paymentReference:
+          type: string
+          nullable: true
