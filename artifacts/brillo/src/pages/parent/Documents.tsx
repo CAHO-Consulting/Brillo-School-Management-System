@@ -86,11 +86,6 @@ export default function ParentDocuments() {
                       </div>
                       <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
                         <span>{t("common.uploaded", { date: fmtDate(doc.uploadDate) })}</span>
-                        {doc.expirationDate && (
-                          <span className={status === "expiring_soon" ? "text-amber-600 font-medium" : ""}>
-                            {t("common.expires", { date: fmtDate(doc.expirationDate) })}
-                          </span>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -145,14 +140,12 @@ function UploadDocumentSheet({ open, onClose }: { open: boolean; onClose: () => 
   const queryClient = useQueryClient();
   const [docType, setDocType] = useState<DocTypeKey | null>(null);
   const [fileName, setFileName] = useState("");
-  const [expiryDate, setExpiryDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<{ type?: string; name?: string }>({});
 
   const reset = () => {
     setDocType(null);
     setFileName("");
-    setExpiryDate("");
     setErrors({});
     setSubmitting(false);
   };
@@ -176,7 +169,7 @@ function UploadDocumentSheet({ open, onClose }: { open: boolean; onClose: () => 
           fileName: fileName.trim(),
           fileUrl: null,
           documentType: DOC_TYPE_LABELS[docType!],
-          expirationDate: expiryDate || null,
+          expirationDate: null,
         }),
       });
       if (!res.ok) throw new Error();
@@ -237,19 +230,6 @@ function UploadDocumentSheet({ open, onClose }: { open: boolean; onClose: () => 
             className={`w-full bg-muted rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/40 border ${errors.name ? "border-destructive" : "border-transparent"}`}
           />
           {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
-        </div>
-
-        {/* Expiry date */}
-        <div>
-          <label className="text-xs font-bold text-primary uppercase tracking-wider block mb-2">
-            {t("billing.upload_expiry_label")}
-          </label>
-          <input
-            type="date"
-            value={expiryDate}
-            onChange={(e) => setExpiryDate(e.target.value)}
-            className="w-full bg-muted border border-transparent rounded-xl px-4 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/40"
-          />
         </div>
 
         {/* Submit */}
