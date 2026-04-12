@@ -39,7 +39,7 @@ export function useUnreadMessages(): number {
       const threads = (await res.json()) as { unreadCount: number }[];
       return threads.reduce((sum, t) => sum + (t.unreadCount ?? 0), 0);
     },
-    enabled: !!userId && !!userType && (role === "parent" || role === "admin" || role === "super_admin"),
+    enabled: !!userId && !!userType && (role === "admin" || role === "super_admin"),
     refetchInterval: 30_000,
   });
 
