@@ -68,8 +68,7 @@ router.post("/students", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [school] = await db.execute(sql`SELECT id FROM schools LIMIT 1`) as any;
-  const schoolId = school.rows[0]?.id ?? 1;
+  const schoolId = 1;
 
   const [student] = await db.insert(studentsTable).values({
     schoolId,

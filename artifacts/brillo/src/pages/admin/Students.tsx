@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ageLabel, fmtDate, fmtCurrency, fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
-import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck } from "lucide-react";
+import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
@@ -15,6 +15,7 @@ export default function AdminStudents() {
   const [search, setSearch] = useState("");
   const [classroomFilter, setClassroomFilter] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+  const [showNewForm, setShowNewForm] = useState(false);
 
   const { data: students, isLoading } = useQuery({
     queryKey: ["/api/students", classroomFilter],
@@ -119,6 +120,181 @@ export default function AdminStudents() {
         ) : (
           <EmptyState type="students" message={t("students.no_students")} />
         )}
+      </div>
+
+      {/* FAB */}
+      <button
+        onClick={() => setShowNewForm(true)}
+        aria-label={t("students.add_student")}
+        className="fixed bottom-6 right-6 z-20 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90 active:scale-95 transition-all flex items-center justify-center"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
+
+      {showNewForm && (
+        <NewStudentSheet
+          classrooms={classrooms ?? []}
+          onClose={() => setShowNewForm(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ─────────────────────────── New student bottom sheet ───────────── */
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-xs font-medium text-muted-foreground mb-1.5">{label}</label>
+      {children}
+      {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+    </div>
+  );
+}
+
+function NewStudentSheet({ classrooms, onClose }: { classrooms: any[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [dob, setDob] = useState("");
+  const [classroomId, setClassroomId] = useState("");
+  const [enrollmentDate, setEnrollmentDate] = useState(new Date().toISOString().split("T")[0]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
+  const mutation = useMutation({
+    mutationFn: async (body: any) => {
+      const res = await fetch("/api/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/students"] });
+      toast({ title: t("students.toast_added") });
+      onClose();
+    },
+    onError: () => {
+      toast({ title: t("students.toast_add_failed"), variant: "destructive" });
+    },
+  });
+
+  function validate() {
+    const errs: Record<string, string> = {};
+    if (!firstName.trim()) errs.firstName = t("students.err_first_name");
+    if (!lastName.trim()) errs.lastName = t("students.err_last_name");
+    if (!dob) errs.dob = t("students.err_dob");
+    if (!classroomId) errs.classroomId = t("students.err_classroom");
+    if (!enrollmentDate) errs.enrollmentDate = t("students.err_enrollment");
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validate()) return;
+    mutation.mutate({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      dateOfBirth: dob,
+      classroomId: parseInt(classroomId),
+      enrollmentDate,
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-background rounded-t-3xl shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1 rounded-full bg-border" />
+        </div>
+        <div className="flex items-center justify-between px-5 pb-4 pt-2 border-b border-border">
+          <h2 className="text-base font-semibold text-foreground">{t("students.new_student")}</h2>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4 pb-8">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("students.form_first_name")} error={errors.firstName}>
+              <input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </Field>
+            <Field label={t("students.form_last_name")} error={errors.lastName}>
+              <input
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </Field>
+          </div>
+
+          <Field label={t("students.form_dob")} error={errors.dob}>
+            <input
+              type="date"
+              value={dob}
+              max={new Date().toISOString().split("T")[0]}
+              onChange={(e) => setDob(e.target.value)}
+              className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </Field>
+
+          <Field label={t("students.form_classroom")} error={errors.classroomId}>
+            <select
+              value={classroomId}
+              onChange={(e) => setClassroomId(e.target.value)}
+              className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            >
+              <option value="">—</option>
+              {classrooms.map((c: any) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label={t("students.form_enrollment")} error={errors.enrollmentDate}>
+            <input
+              type="date"
+              value={enrollmentDate}
+              onChange={(e) => setEnrollmentDate(e.target.value)}
+              className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </Field>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-colors"
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-60 transition-colors"
+            >
+              {mutation.isPending ? t("students.form_submitting") : t("students.form_submit")}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
