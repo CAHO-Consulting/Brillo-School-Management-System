@@ -180,6 +180,17 @@ router.post("/students/:id/parents", async (req, res): Promise<void> => {
   res.status(201).json({ message: "Parent added successfully" });
 });
 
+router.delete("/students/:id/parents/:parentId", async (req, res): Promise<void> => {
+  const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  const parentId = parseInt(Array.isArray(req.params.parentId) ? req.params.parentId[0] : req.params.parentId, 10);
+  if (isNaN(studentId) || isNaN(parentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  await db.delete(studentParentsTable).where(
+    and(eq(studentParentsTable.studentId, studentId), eq(studentParentsTable.parentId, parentId))
+  );
+  res.status(204).end();
+});
+
 router.get("/parents", async (_req, res): Promise<void> => {
   const parents = await db.select().from(parentsTable);
   res.json(parents.map(p => ({

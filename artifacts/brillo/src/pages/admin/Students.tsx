@@ -4,7 +4,7 @@ import { ageLabel, fmtDate, fmtCurrency, fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
-import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck, X } from "lucide-react";
+import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck, X, UserPlus, Mail, Phone } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
@@ -371,7 +371,7 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
       {/* Tab content */}
       <div className="flex-1 overflow-y-auto">
         <div className="px-4 md:px-6 py-5 max-w-3xl space-y-5">
-          {tab === "info"     && <InfoTab profile={profile} student={student} isLoading={profileLoading} />}
+          {tab === "info"     && <InfoTab profile={profile} student={student} isLoading={profileLoading} studentId={student.id} />}
           {tab === "billing"  && <BillingTab studentId={student.id} billingPlan={profile?.billingPlan ?? null} />}
           {tab === "docs"     && <DocsTab studentId={student.id} />}
           {tab === "activity" && <ActivityTab studentId={student.id} />}
@@ -383,8 +383,14 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
 
 /* ── Info tab ─────────────────────────────────────────────────────── */
 
-function InfoTab({ profile, student, isLoading }: { profile: any; student: any; isLoading: boolean }) {
+function InfoTab({ profile, student, studentId, isLoading }: {
+  profile: any;
+  student: any;
+  studentId: number;
+  isLoading: boolean;
+}) {
   const { t } = useI18n();
+  const [showAddParent, setShowAddParent] = useState(false);
 
   if (isLoading) {
     return (
@@ -413,23 +419,11 @@ function InfoTab({ profile, student, isLoading }: { profile: any; student: any; 
       )}
 
       {/* Parents / Guardians */}
-      {profile?.parents && profile.parents.length > 0 && (
-        <section>
-          <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.parents_guardians")}</h3>
-          <div className="space-y-2">
-            {profile.parents.map((p: any, i: number) => (
-              <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
-                <Avatar firstName={p.firstName} lastName={p.lastName} size="sm" colorIndex={i + 2} />
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-foreground">{p.firstName} {p.lastName}</div>
-                  <div className="text-xs text-muted-foreground">{p.relationship}</div>
-                  <div className="text-xs text-muted-foreground">{p.email} · {p.phone}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <ParentsSection
+        studentId={studentId}
+        parents={profile?.parents ?? []}
+        onAdd={() => setShowAddParent(true)}
+      />
 
       {/* Authorized Pickups */}
       <AuthorizedPickupsSection
@@ -437,6 +431,256 @@ function InfoTab({ profile, student, isLoading }: { profile: any; student: any; 
         studentName={`${student.firstName} ${student.lastName}`}
         pickups={profile?.authorizedPickups ?? []}
       />
+
+      {showAddParent && (
+        <AddParentSheet
+          studentId={studentId}
+          onClose={() => setShowAddParent(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── Parents section (editable) ─────────────────────────────────── */
+
+function ParentsSection({ studentId, parents, onAdd }: {
+  studentId: number;
+  parents: any[];
+  onAdd: () => void;
+}) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [removingId, setRemovingId] = useState<number | null>(null);
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["/api/students/detail", studentId] });
+
+  const removeParent = useMutation({
+    mutationFn: async (parentId: number) => {
+      setRemovingId(parentId);
+      const res = await fetch(`/api/students/${studentId}/parents/${parentId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("failed");
+    },
+    onSuccess: () => {
+      toast({ title: t("students.toast_parent_removed") });
+      setRemovingId(null);
+      invalidate();
+    },
+    onError: () => {
+      toast({ title: t("students.toast_parent_remove_failed"), variant: "destructive" });
+      setRemovingId(null);
+    },
+  });
+
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("students.parents_guardians")}</h3>
+        <button
+          onClick={onAdd}
+          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors"
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+          {t("students.add_parent")}
+        </button>
+      </div>
+
+      {parents.length === 0 ? (
+        <div className="bg-muted rounded-2xl p-4 text-center text-sm text-muted-foreground">
+          {t("students.no_parents")}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {parents.map((p: any, i: number) => (
+            <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3">
+              <div className="flex items-start gap-3">
+                <Avatar firstName={p.firstName} lastName={p.lastName} size="sm" colorIndex={i + 2} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-medium text-foreground">{p.firstName} {p.lastName}</div>
+                      <div className="text-xs text-muted-foreground capitalize">{p.relationship}</div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        if (window.confirm(t("students.parent_unlink_confirm"))) {
+                          removeParent.mutate(p.id);
+                        }
+                      }}
+                      disabled={removingId === p.id}
+                      className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors disabled:opacity-40 shrink-0"
+                      aria-label="Remove parent"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-3 mt-1.5">
+                    <a
+                      href={`mailto:${p.email}`}
+                      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                    >
+                      <Mail className="w-3 h-3" />
+                      {p.email}
+                    </a>
+                    <a
+                      href={`tel:${p.phone}`}
+                      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                    >
+                      <Phone className="w-3 h-3" />
+                      {p.phone}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ── Add parent bottom sheet ─────────────────────────────────────── */
+
+function AddParentSheet({ studentId, onClose }: { studentId: number; onClose: () => void }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [relationship, setRelationship] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
+  const mutation = useMutation({
+    mutationFn: async (body: any) => {
+      const res = await fetch(`/api/students/${studentId}/parents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error("failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/students/detail", studentId] });
+      toast({ title: t("students.toast_parent_added") });
+      onClose();
+    },
+    onError: () => {
+      toast({ title: t("students.toast_parent_add_failed"), variant: "destructive" });
+    },
+  });
+
+  function validate() {
+    const errs: Record<string, string> = {};
+    if (!firstName.trim()) errs.firstName = t("students.err_first_name");
+    if (!lastName.trim()) errs.lastName = t("students.err_last_name");
+    if (!email.trim()) errs.email = t("students.err_email");
+    if (!phone.trim()) errs.phone = t("students.err_phone");
+    if (!relationship.trim()) errs.relationship = t("students.err_relationship");
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validate()) return;
+    mutation.mutate({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      relationship: relationship.trim(),
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-background rounded-t-3xl shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1 rounded-full bg-border" />
+        </div>
+        <div className="flex items-center justify-between px-5 pb-4 pt-2 border-b border-border">
+          <h2 className="text-base font-semibold text-foreground">{t("students.new_parent")}</h2>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4 pb-8">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("students.form_first_name")} error={errors.firstName}>
+              <input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </Field>
+            <Field label={t("students.form_last_name")} error={errors.lastName}>
+              <input
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </Field>
+          </div>
+
+          <Field label={t("students.form_relationship")} error={errors.relationship}>
+            <input
+              value={relationship}
+              placeholder="e.g. Mother, Father, Guardian"
+              onChange={(e) => setRelationship(e.target.value)}
+              className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </Field>
+
+          <Field label={t("students.form_email")} error={errors.email}>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </Field>
+
+          <Field label={t("students.form_phone")} error={errors.phone}>
+            <input
+              type="tel"
+              value={phone}
+              placeholder="(512) 555-0100"
+              onChange={(e) => setPhone(e.target.value)}
+              className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </Field>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-colors"
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-60 transition-colors"
+            >
+              {mutation.isPending ? t("students.form_submitting") : t("students.parent_submit")}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
