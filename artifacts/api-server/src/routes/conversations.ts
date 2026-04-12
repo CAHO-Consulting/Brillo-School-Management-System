@@ -121,6 +121,7 @@ router.get("/conversations", async (req, res): Promise<void> => {
         id: conv.id,
         studentId: conv.studentId,
         studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown",
+        staffGroup: conv.staffGroup,
         lastMessage: lastMsg?.content ?? null,
         lastMessageAt: lastMsg?.sentAt?.toISOString() ?? conv.createdAt.toISOString(),
         unreadCount,
@@ -142,9 +143,100 @@ function staffGroupForRole(role: string): "admin" | "teacher" {
 
 /* ── Get or create conversation for a student (one per student per staff group) */
 router.post("/conversations", async (req, res): Promise<void> => {
-  const { staffId, studentId, content } = req.body;
-  if (!staffId || !studentId) {
-    res.status(400).json({ error: "staffId and studentId required" });
+  const { staffId, parentId, studentId, content } = req.body;
+  if (!studentId) {
+    res.status(400).json({ error: "studentId required" });
+    return;
+  }
+
+  // ── Parent-initiated path: always targets the admin group ──────────────
+  if (parentId && !staffId) {
+    const staffGroup = "admin";
+
+    const [existingConv] = await db
+      .select()
+      .from(conversationsTable)
+      .where(and(eq(conversationsTable.studentId, studentId), eq(conversationsTable.staffGroup, staffGroup)))
+      .orderBy(conversationsTable.id)
+      .limit(1);
+
+    if (existingConv) {
+      // Ensure this parent is a participant (idempotent)
+      const [already] = await db
+        .select()
+        .from(conversationParticipantsTable)
+        .where(
+          and(
+            eq(conversationParticipantsTable.conversationId, existingConv.id),
+            eq(conversationParticipantsTable.participantId, parentId),
+            eq(conversationParticipantsTable.participantType, "parent"),
+          ),
+        );
+      if (!already) {
+        await db.insert(conversationParticipantsTable).values({
+          conversationId: existingConv.id,
+          participantId: parentId,
+          participantType: "parent",
+        });
+      }
+      if (content) {
+        await db.insert(conversationMessagesTable).values({
+          conversationId: existingConv.id,
+          senderId: parentId,
+          senderType: "parent",
+          content,
+        });
+        await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, existingConv.id));
+      }
+      res.status(200).json({ id: existingConv.id, existing: true });
+      return;
+    }
+
+    // Create new admin-group conversation
+    const [conv] = await db.insert(conversationsTable).values({ studentId, staffGroup }).returning();
+
+    // Auto-add ALL admin + super_admin staff
+    const adminStaff = await db
+      .select()
+      .from(staffTable)
+      .where(inArray(staffTable.role, ["administrator", "super_admin"]));
+
+    if (adminStaff.length > 0) {
+      await db.insert(conversationParticipantsTable).values(
+        adminStaff.map((s) => ({ conversationId: conv.id, participantId: s.id, participantType: "staff" as const })),
+      );
+    }
+
+    // Add ALL parents of the student
+    const parentLinks = await db
+      .select({ parentId: studentParentsTable.parentId })
+      .from(studentParentsTable)
+      .where(eq(studentParentsTable.studentId, studentId));
+
+    if (parentLinks.length > 0) {
+      await db.insert(conversationParticipantsTable).values(
+        parentLinks.map((l) => ({ conversationId: conv.id, participantId: l.parentId, participantType: "parent" as const })),
+      );
+    }
+
+    if (content) {
+      await db.insert(conversationMessagesTable).values({
+        conversationId: conv.id,
+        senderId: parentId,
+        senderType: "parent",
+        content,
+      });
+      await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, conv.id));
+    }
+
+    logger.info({ convId: conv.id, studentId, parentId }, "Admin group conversation created by parent");
+    res.status(201).json({ id: conv.id, existing: false });
+    return;
+  }
+
+  // ── Staff-initiated path ───────────────────────────────────────────────
+  if (!staffId) {
+    res.status(400).json({ error: "staffId or parentId required" });
     return;
   }
 

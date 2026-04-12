@@ -195,6 +195,7 @@
   "messages.existing": "Activo",
   "messages.start_thread": "Envía el primer mensaje para iniciar esta conversación.",
   "messages.start_conversation": "Toca para iniciar una conversación…",
+  "messages.start_admin_thread": "Toca para escribirle al equipo de Administración",
   "messages.role_teacher": "Maestra",
   "messages.role_lead_teacher": "Maestra Titular",
   "messages.role_admin": "Admin",

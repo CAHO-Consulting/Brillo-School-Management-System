@@ -265,6 +265,26 @@ router.get("/admin/families", async (req, res): Promise<void> => {
   res.json(result);
 });
 
+/* ── Parent: list their own students ────────────────────────────────── */
+router.get("/parents/:id/students", async (req, res): Promise<void> => {
+  const parentId = parseInt(req.params.id, 10);
+  if (isNaN(parentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const links = await db
+    .select({ student: studentsTable, classroom: classroomsTable })
+    .from(studentParentsTable)
+    .innerJoin(studentsTable, eq(studentParentsTable.studentId, studentsTable.id))
+    .leftJoin(classroomsTable, eq(studentsTable.classroomId, classroomsTable.id))
+    .where(eq(studentParentsTable.parentId, parentId));
+
+  res.json(links.map(({ student, classroom }) => ({
+    id: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    classroomName: classroom?.name ?? null,
+  })));
+});
+
 router.get("/announcements", async (req, res): Promise<void> => {
   const anns = await db.select({
     ann: announcementsTable,
