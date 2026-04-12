@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, messagesTable, announcementsTable, staffTable, parentsTable, studentsTable, studentParentsTable } from "@workspace/db";
+import { db, messagesTable, announcementsTable, staffTable, parentsTable, studentsTable, studentParentsTable, classroomsTable } from "@workspace/db";
 import { eq, and, or, sql, inArray } from "drizzle-orm";
 import { SendMessageBody, SendAnnouncementBody } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
@@ -152,7 +152,7 @@ router.get("/messages/thread/:userId/:recipientId", async (req, res): Promise<vo
   const userType = req.query.userType as string;
   if (!userType) { res.status(400).json({ error: "userType required" }); return; }
 
-  const otherType = userType === "staff" ? "parent" : "staff";
+  const otherType = (req.query.recipientType as string) || (userType === "staff" ? "parent" : "staff");
 
   const messages = await db.select().from(messagesTable).where(
     or(
@@ -198,6 +198,38 @@ router.post("/announcements", async (req, res): Promise<void> => {
     content: ann.content,
     sentAt: ann.sentAt.toISOString(),
   });
+});
+
+/* ── Admin: all families with linked students ───────────────────────── */
+router.get("/admin/families", async (req, res): Promise<void> => {
+  const parents = await db.select().from(parentsTable);
+
+  const result = await Promise.all(
+    parents.map(async (parent) => {
+      const studentLinks = await db
+        .select({ student: studentsTable, classroom: classroomsTable })
+        .from(studentParentsTable)
+        .innerJoin(studentsTable, eq(studentParentsTable.studentId, studentsTable.id))
+        .leftJoin(classroomsTable, eq(studentsTable.classroomId, classroomsTable.id))
+        .where(eq(studentParentsTable.parentId, parent.id));
+
+      return {
+        id: parent.id,
+        firstName: parent.firstName,
+        lastName: parent.lastName,
+        phone: parent.phone ?? null,
+        email: parent.email ?? null,
+        students: studentLinks.map(({ student, classroom }) => ({
+          id: student.id,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          classroomName: classroom?.name ?? null,
+        })),
+      };
+    }),
+  );
+
+  res.json(result);
 });
 
 router.get("/announcements", async (req, res): Promise<void> => {

@@ -27,6 +27,7 @@ import AdminStudents from "@/pages/admin/Students";
 import AdminStaff from "@/pages/admin/Staff";
 import AdminBilling from "@/pages/admin/Billing";
 import AdminDocuments from "@/pages/admin/Documents";
+import AdminMessages from "@/pages/admin/Messages";
 
 import SuperAdminSettings from "@/pages/superadmin/Settings";
 
@@ -88,6 +89,7 @@ function AppRoutes() {
           <Route path="/staff" component={AdminStaff} />
           <Route path="/billing" component={AdminBilling} />
           <Route path="/documents" component={AdminDocuments} />
+          <Route path="/messages" component={AdminMessages} />
           <Route component={NotFound} />
         </Switch>
       );
@@ -99,6 +101,7 @@ function AppRoutes() {
           <Route path="/staff" component={AdminStaff} />
           <Route path="/billing" component={AdminBilling} />
           <Route path="/settings" component={SuperAdminSettings} />
+          <Route path="/messages" component={AdminMessages} />
           <Route component={NotFound} />
         </Switch>
       );

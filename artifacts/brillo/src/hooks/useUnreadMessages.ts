@@ -4,10 +4,14 @@ import { useRole } from "@/lib/role";
 const USER_IDS: Record<string, number> = {
   parent: 1,
   elevated_teacher: 3,
+  admin: 5,
+  super_admin: 6,
 };
 const USER_TYPES: Record<string, string> = {
   parent: "parent",
   elevated_teacher: "staff",
+  admin: "staff",
+  super_admin: "staff",
 };
 
 export function useUnreadMessages(): number {
@@ -15,7 +19,7 @@ export function useUnreadMessages(): number {
   const userId = USER_IDS[role];
   const userType = USER_TYPES[role];
 
-  // Unread from group conversations (new system)
+  // Unread from group conversations (teacher ↔ parents)
   const { data: convUnread } = useQuery({
     queryKey: ["/api/conversations/unread-count", userId, userType],
     queryFn: async () => {
@@ -23,11 +27,11 @@ export function useUnreadMessages(): number {
       const convs = (await res.json()) as { unreadCount: number }[];
       return convs.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
     },
-    enabled: !!userId && !!userType,
+    enabled: !!userId && !!userType && (role === "parent" || role === "elevated_teacher"),
     refetchInterval: 30_000,
   });
 
-  // Unread from direct messages — only parents still use these for admin threads
+  // Unread from direct messages (admin ↔ families/staff; parent ↔ admin)
   const { data: dmUnread } = useQuery({
     queryKey: ["/api/messages/unread-count", userId, userType],
     queryFn: async () => {
@@ -35,7 +39,7 @@ export function useUnreadMessages(): number {
       const threads = (await res.json()) as { unreadCount: number }[];
       return threads.reduce((sum, t) => sum + (t.unreadCount ?? 0), 0);
     },
-    enabled: !!userId && !!userType && role === "parent",
+    enabled: !!userId && !!userType && (role === "parent" || role === "admin" || role === "super_admin"),
     refetchInterval: 30_000,
   });
 
