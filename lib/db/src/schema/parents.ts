@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const parentsTable = pgTable("parents", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
@@ -16,6 +17,7 @@ export const parentsTable = pgTable("parents", {
 
 export const studentParentsTable = pgTable("student_parents", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   parentId: integer("parent_id").notNull(),
   relationship: text("relationship").notNull(),
@@ -23,6 +25,7 @@ export const studentParentsTable = pgTable("student_parents", {
 
 export const authorizedPickupsTable = pgTable("authorized_pickups", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   name: text("name").notNull(),
   relationship: text("relationship").notNull(),

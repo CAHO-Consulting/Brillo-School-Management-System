@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const schoolsTable = pgTable("schools", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   name: text("name").notNull(),
   address: text("address").notNull(),
   timezone: text("timezone").notNull().default("America/Chicago"),

@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const attendanceTable = pgTable("attendance", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   date: date("date").notNull(),
   checkInTime: timestamp("check_in_time", { withTimezone: true }),

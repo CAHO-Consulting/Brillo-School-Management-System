@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const staffTable = pgTable("staff", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   schoolId: integer("school_id").notNull(),
   classroomId: integer("classroom_id"),
   firstName: text("first_name").notNull(),
@@ -17,6 +18,7 @@ export const staffTable = pgTable("staff", {
 
 export const clockRecordsTable = pgTable("clock_records", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   staffId: integer("staff_id").notNull(),
   clockIn: timestamp("clock_in", { withTimezone: true }).notNull(),
   clockOut: timestamp("clock_out", { withTimezone: true }),

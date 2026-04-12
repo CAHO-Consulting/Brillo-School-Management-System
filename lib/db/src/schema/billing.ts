@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const billingPlansTable = pgTable("billing_plans", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   schoolId: integer("school_id").notNull(),
   name: text("name").notNull(),
   rateCents: integer("rate_cents").notNull(),
@@ -12,6 +13,7 @@ export const billingPlansTable = pgTable("billing_plans", {
 
 export const feePlansTable = pgTable("fee_plans", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   schoolId: integer("school_id").notNull(),
   name: text("name").notNull(),
   amountCents: integer("amount_cents").notNull(),
@@ -21,6 +23,7 @@ export const feePlansTable = pgTable("fee_plans", {
 
 export const studentBillingPlansTable = pgTable("student_billing_plans", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   billingPlanId: integer("billing_plan_id").notNull(),
   assignedDate: date("assigned_date").notNull(),
@@ -29,6 +32,7 @@ export const studentBillingPlansTable = pgTable("student_billing_plans", {
 
 export const invoicesTable = pgTable("invoices", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   billingPlanId: integer("billing_plan_id"),
   issuedDate: date("issued_date").notNull(),
@@ -41,6 +45,7 @@ export const invoicesTable = pgTable("invoices", {
 
 export const invoiceLineItemsTable = pgTable("invoice_line_items", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   invoiceId: integer("invoice_id").notNull(),
   description: text("description").notNull(),
   amountCents: integer("amount_cents").notNull(),

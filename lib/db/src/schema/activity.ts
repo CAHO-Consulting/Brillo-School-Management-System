@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const activityPostsTable = pgTable("activity_posts", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   staffId: integer("staff_id").notNull(),
   content: text("content").notNull(),
   photoUrl: text("photo_url"),
@@ -13,12 +14,14 @@ export const activityPostsTable = pgTable("activity_posts", {
 
 export const activityPostStudentsTable = pgTable("activity_post_students", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   activityPostId: integer("activity_post_id").notNull(),
   studentId: integer("student_id").notNull(),
 });
 
 export const infantLogsTable = pgTable("infant_logs", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   staffId: integer("staff_id").notNull(),
   logType: text("log_type").notNull(), // feeding | diaper | nap | health_check

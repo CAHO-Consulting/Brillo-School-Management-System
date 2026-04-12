@@ -1,3 +1,4 @@
+export * from "./tenants";
 export * from "./schools";
 export * from "./classrooms";
 export * from "./students";

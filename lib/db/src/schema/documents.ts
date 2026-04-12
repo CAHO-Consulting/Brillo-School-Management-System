@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const documentsTable = pgTable("documents", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   uploadedById: integer("uploaded_by_id").notNull(),
   uploadedByType: text("uploaded_by_type").notNull(), // staff | parent
@@ -17,6 +18,7 @@ export const documentsTable = pgTable("documents", {
 
 export const auditLogTable = pgTable("audit_log", {
   id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().default(1),
   staffId: integer("staff_id").notNull(),
   action: text("action").notNull(),
   entityType: text("entity_type").notNull(),
