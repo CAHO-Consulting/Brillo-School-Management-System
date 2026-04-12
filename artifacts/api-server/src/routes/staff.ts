@@ -300,6 +300,54 @@ router.get("/staff/clock-records", async (req, res): Promise<void> => {
   })));
 });
 
+router.get("/staff/:id", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [result] = await db.select({ staff: staffTable, classroom: classroomsTable })
+    .from(staffTable)
+    .leftJoin(classroomsTable, eq(staffTable.classroomId, classroomsTable.id))
+    .where(eq(staffTable.id, id));
+
+  if (!result) { res.status(404).json({ error: "Staff not found" }); return; }
+
+  const { isClockedIn, clockInTime } = await getClockStatus(id);
+
+  res.json({
+    id: result.staff.id,
+    firstName: result.staff.firstName,
+    lastName: result.staff.lastName,
+    email: result.staff.email,
+    phone: result.staff.phone,
+    role: result.staff.role,
+    classroomId: result.staff.classroomId ?? null,
+    classroomName: result.classroom?.name ?? null,
+    startDate: result.staff.startDate,
+    isClockedIn,
+    clockInTime,
+  });
+});
+
+router.patch("/staff/:id/role", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { role } = req.body;
+  const validRoles = ["teacher", "elevated_teacher", "administrator", "super_admin"];
+  if (!role || !validRoles.includes(role)) {
+    res.status(400).json({ error: "Invalid role. Must be one of: " + validRoles.join(", ") }); return;
+  }
+
+  const [updated] = await db.update(staffTable)
+    .set({ role })
+    .where(eq(staffTable.id, id))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Staff not found" }); return; }
+
+  res.json({ id: updated.id, role: updated.role });
+});
+
 router.patch("/clock-records/:id", async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
