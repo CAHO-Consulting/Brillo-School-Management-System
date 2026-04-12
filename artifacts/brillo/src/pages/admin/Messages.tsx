@@ -15,13 +15,34 @@ const ADMIN_TYPE = "staff";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
 
-type Family = {
+type StudentWithParents = {
   id: number;
   firstName: string;
   lastName: string;
-  phone: string | null;
-  email: string | null;
-  students: { id: number; firstName: string; lastName: string; classroomName: string | null }[];
+  classroomName: string | null;
+  parents: { id: number; firstName: string; lastName: string }[];
+};
+
+type Participant = { id: number; type: string; name: string };
+
+type ConversationSummary = {
+  id: number;
+  studentId: number;
+  studentName: string;
+  lastMessage: string | null;
+  lastMessageAt: string;
+  unreadCount: number;
+  participants: Participant[];
+};
+
+type ConvMessage = {
+  id: number;
+  conversationId: number;
+  senderId: number;
+  senderType: string;
+  senderName: string;
+  content: string;
+  sentAt: string;
 };
 
 type StaffMember = {
@@ -53,6 +74,8 @@ type Announcement = {
 type Classroom = { id: number; name: string };
 
 type Tab = "families" | "staff" | "announcements";
+
+/* ── Helpers ─────────────────────────────────────────────────────── */
 
 function roleLabel(role: string, t: (k: string) => string): string {
   const map: Record<string, string> = {
@@ -94,6 +117,11 @@ export default function AdminMessages() {
   const adminId = ADMIN_IDS[role] ?? 5;
   const [tab, setTab] = useState<Tab>("families");
   const [composingAnnouncement, setComposingAnnouncement] = useState(false);
+
+  // Group conversation (families tab)
+  const [activeConv, setActiveConv] = useState<ConversationSummary | null>(null);
+
+  // Direct DM (staff tab)
   const [activeThread, setActiveThread] = useState<{
     recipientId: number;
     recipientType: string;
@@ -101,12 +129,49 @@ export default function AdminMessages() {
     recipientSubtitle?: string;
   } | null>(null);
 
+  const qc = useQueryClient();
+
   const TABS: { key: Tab; labelKey: string; icon: React.ReactNode }[] = [
     { key: "families",      labelKey: "messages.tab_families",      icon: <Users className="w-4 h-4" /> },
     { key: "staff",         labelKey: "messages.tab_staff",         icon: <UserCog className="w-4 h-4" /> },
     { key: "announcements", labelKey: "messages.tab_announcements", icon: <Megaphone className="w-4 h-4" /> },
   ];
 
+  const createConversation = useMutation({
+    mutationFn: async ({ studentId }: { studentId: number }) => {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId: adminId, studentId }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json() as Promise<{ id: number; existing: boolean }>;
+    },
+    onSuccess: async (data) => {
+      await qc.invalidateQueries({ queryKey: ["/api/conversations", adminId, ADMIN_TYPE] });
+      const fresh = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`).then((r) => r.json()) as ConversationSummary[];
+      const conv = fresh.find((c) => c.id === data.id);
+      if (conv) setActiveConv(conv);
+    },
+    onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
+  });
+
+  // Group conversation view (families)
+  if (activeConv) {
+    return (
+      <AdminConversationView
+        conversation={activeConv}
+        senderId={adminId}
+        senderType={ADMIN_TYPE}
+        onBack={() => {
+          setActiveConv(null);
+          qc.invalidateQueries({ queryKey: ["/api/conversations", adminId, ADMIN_TYPE] });
+        }}
+      />
+    );
+  }
+
+  // Direct DM view (staff)
   if (activeThread) {
     return (
       <DirectThreadView
@@ -147,7 +212,12 @@ export default function AdminMessages() {
         </div>
 
         {tab === "families" && (
-          <FamiliesTab adminId={adminId} onOpenThread={setActiveThread} />
+          <FamiliesTab
+            adminId={adminId}
+            onOpenConversation={(conv) => setActiveConv(conv)}
+            onCreateConversation={(studentId) => createConversation.mutate({ studentId })}
+            isPending={createConversation.isPending}
+          />
         )}
         {tab === "staff" && (
           <StaffTab adminId={adminId} selfId={adminId} onOpenThread={setActiveThread} />
@@ -180,85 +250,110 @@ export default function AdminMessages() {
   );
 }
 
-/* ── Families tab ─────────────────────────────────────────────────── */
+/* ── Families tab (student-centric with group conversations) ─────────── */
 
-function FamiliesTab({ adminId, onOpenThread }: {
+function FamiliesTab({ adminId, onOpenConversation, onCreateConversation, isPending }: {
   adminId: number;
-  onOpenThread: (t: { recipientId: number; recipientType: string; recipientName: string; recipientSubtitle?: string }) => void;
+  onOpenConversation: (conv: ConversationSummary) => void;
+  onCreateConversation: (studentId: number) => void;
+  isPending: boolean;
 }) {
   const { t } = useI18n();
 
-  const { data: families, isLoading } = useQuery({
-    queryKey: ["/api/admin/families"],
+  const { data: students, isLoading: studentsLoading } = useQuery({
+    queryKey: ["/api/admin/students"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/families");
-      return res.json() as Promise<Family[]>;
+      const res = await fetch("/api/admin/students");
+      return res.json() as Promise<StudentWithParents[]>;
     },
   });
 
-  const { data: threads } = useQuery({
-    queryKey: ["/api/messages/threads", adminId, ADMIN_TYPE],
+  const { data: conversations } = useQuery({
+    queryKey: ["/api/conversations", adminId, ADMIN_TYPE],
     queryFn: async () => {
-      const res = await fetch(`/api/messages/${adminId}?userType=${ADMIN_TYPE}`);
-      return res.json() as Promise<AdminThread[]>;
+      const res = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`);
+      return res.json() as Promise<ConversationSummary[]>;
     },
     refetchInterval: 15_000,
   });
 
-  const threadMap = useMemo(() => {
-    const m = new Map<number, AdminThread>();
-    threads?.filter((th) => th.recipientType === "parent").forEach((th) => m.set(th.recipientId, th));
+  const convByStudent = useMemo(() => {
+    const m = new Map<number, ConversationSummary>();
+    conversations?.forEach((c) => m.set(c.studentId, c));
     return m;
-  }, [threads]);
+  }, [conversations]);
 
-  if (isLoading) {
+  if (studentsLoading) {
     return (
       <div className="space-y-3">
-        {[...Array(4)].map((_, i) => <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-18" />)}
+        {[...Array(5)].map((_, i) => <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-18" />)}
       </div>
     );
   }
 
-  if (!families || families.length === 0) {
+  if (!students || students.length === 0) {
     return <EmptyState type="messages" message={t("messages.no_contacts")} />;
   }
 
   return (
     <div className="space-y-2">
-      {families.map((family, i) => {
-        const thread = threadMap.get(family.id);
-        const studentNames = family.students.map((s) => `${s.firstName}`).join(", ");
+      {students.map((student, i) => {
+        const conv = convByStudent.get(student.id);
+        const parentNames = student.parents.map((p) => `${p.firstName} ${p.lastName}`).join(", ");
+
         return (
           <button
-            key={family.id}
-            onClick={() => onOpenThread({
-              recipientId: family.id,
-              recipientType: "parent",
-              recipientName: `${family.firstName} ${family.lastName}`,
-              recipientSubtitle: studentNames ? t("messages.parent_of", { name: studentNames }) : undefined,
-            })}
-            className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors"
+            key={student.id}
+            disabled={isPending}
+            onClick={() => {
+              if (conv) {
+                onOpenConversation(conv);
+              } else {
+                onCreateConversation(student.id);
+              }
+            }}
+            className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors disabled:opacity-60"
           >
             <div className="flex items-center gap-3">
-              <Avatar firstName={family.firstName} lastName={family.lastName} colorIndex={i} />
+              <Avatar
+                firstName={student.firstName}
+                lastName={student.lastName}
+                colorIndex={i}
+              />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sm text-foreground">
-                    {family.firstName} {family.lastName}
-                  </span>
-                  {thread && <span className="text-xs text-muted-foreground shrink-0">{fmtTimestamp(thread.lastMessageAt)}</span>}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-semibold text-sm text-foreground">
+                      {student.firstName} {student.lastName}
+                    </span>
+                    {student.classroomName && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground">
+                        {student.classroomName}
+                      </span>
+                    )}
+                  </div>
+                  {conv && (
+                    <span className="text-xs text-muted-foreground shrink-0">{fmtTimestamp(conv.lastMessageAt)}</span>
+                  )}
                 </div>
-                {studentNames && (
-                  <div className="text-[11px] text-secondary font-medium">{t("messages.parent_of", { name: studentNames })}</div>
+
+                {/* Parent names */}
+                {parentNames && (
+                  <div className="flex items-center gap-1 mt-0.5">
+                    <Users className="w-2.5 h-2.5 text-muted-foreground shrink-0" />
+                    <span className="text-[11px] text-muted-foreground truncate">{parentNames}</span>
+                  </div>
                 )}
-                <p className="text-sm text-muted-foreground truncate mt-0.5">
-                  {thread ? thread.lastMessage : t("messages.start_conversation")}
+
+                <p className="text-sm text-muted-foreground truncate mt-1">
+                  {conv?.lastMessage ?? t("messages.start_conversation")}
                 </p>
               </div>
+
               <div className="flex items-center gap-2 shrink-0">
-                {(thread?.unreadCount ?? 0) > 0 && (
+                {(conv?.unreadCount ?? 0) > 0 && (
                   <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold">
-                    {thread!.unreadCount > 9 ? "9+" : thread!.unreadCount}
+                    {conv!.unreadCount > 9 ? "9+" : conv!.unreadCount}
                   </span>
                 )}
                 <ChevronRight className="w-4 h-4 text-muted-foreground" />
@@ -467,7 +562,6 @@ function ComposeAnnouncementSheet({ staffId, onDone }: { staffId: number; onDone
 
   return (
     <div className="space-y-4">
-      {/* Audience selector */}
       <div>
         <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
           {t("messages.announce_audience")}
@@ -489,7 +583,6 @@ function ComposeAnnouncementSheet({ staffId, onDone }: { staffId: number; onDone
         </div>
       </div>
 
-      {/* Classroom dropdown (only when classroom target) */}
       {target === "classroom" && (
         <div>
           <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
@@ -508,7 +601,6 @@ function ComposeAnnouncementSheet({ staffId, onDone }: { staffId: number; onDone
         </div>
       )}
 
-      {/* Content */}
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
@@ -518,7 +610,6 @@ function ComposeAnnouncementSheet({ staffId, onDone }: { staffId: number; onDone
         autoFocus
       />
 
-      {/* Send button */}
       <button
         onClick={() => canSend && send.mutate()}
         disabled={!canSend || send.isPending}
@@ -531,7 +622,124 @@ function ComposeAnnouncementSheet({ staffId, onDone }: { staffId: number; onDone
   );
 }
 
-/* ── Direct thread view (admin ↔ family or staff) ───────────────────── */
+/* ── Group conversation view (admin ↔ student's parents) ─────────────── */
+
+function AdminConversationView({ conversation, senderId, senderType, onBack }: {
+  conversation: ConversationSummary;
+  senderId: number;
+  senderType: string;
+  onBack: () => void;
+}) {
+  const { t } = useI18n();
+  const [text, setText] = useState("");
+  const qc = useQueryClient();
+
+  const parents = conversation.participants.filter((p) => p.type === "parent");
+  const parentNames = parents.map((p) => p.name).join(", ");
+
+  const { data: messages } = useQuery({
+    queryKey: ["/api/conversations/messages", conversation.id],
+    queryFn: async () => {
+      await fetch(
+        `/api/conversations/${conversation.id}/read?userId=${senderId}&userType=${senderType}`,
+        { method: "PATCH" },
+      );
+      const res = await fetch(`/api/conversations/${conversation.id}/messages`);
+      return res.json() as Promise<ConvMessage[]>;
+    },
+    refetchInterval: 5000,
+  });
+
+  const send = useMutation({
+    mutationFn: async (content: string) => {
+      const res = await fetch(`/api/conversations/${conversation.id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ senderId, senderType, content }),
+      });
+      if (!res.ok) throw new Error("Failed to send");
+    },
+    onSuccess: () => {
+      setText("");
+      qc.invalidateQueries({ queryKey: ["/api/conversations/messages", conversation.id] });
+    },
+    onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
+  });
+
+  return (
+    <div className="flex flex-col flex-1 overflow-hidden h-full">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
+        <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
+        <div className="flex-1 text-center min-w-0">
+          <div className="font-semibold text-sm text-foreground truncate">
+            {conversation.studentName}
+          </div>
+          {parentNames && (
+            <div className="flex items-center justify-center gap-1 mt-0.5">
+              <Users className="w-3 h-3 text-muted-foreground" />
+              <span className="text-[11px] text-muted-foreground truncate">{parentNames}</span>
+            </div>
+          )}
+        </div>
+        <div className="w-10 shrink-0" />
+      </div>
+
+      {/* Bubbles */}
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        {messages && messages.length === 0 && (
+          <p className="text-sm text-muted-foreground text-center py-8">{t("messages.start_thread")}</p>
+        )}
+        {messages?.map((msg) => {
+          const isMe = msg.senderId === senderId && msg.senderType === senderType;
+          return (
+            <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
+              {!isMe && (
+                <span className="text-[10px] text-muted-foreground font-medium mb-0.5 px-1">{msg.senderName}</span>
+              )}
+              <div className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                isMe
+                  ? "bg-primary text-primary-foreground rounded-br-sm"
+                  : "bg-muted text-foreground rounded-bl-sm"
+              }`}>
+                {msg.content}
+                <div className={`text-xs mt-1 ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+                  {fmtTimestamp(msg.sentAt)}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Input bar */}
+      <div className="px-4 pb-4 pt-2 flex items-end gap-2 shrink-0 border-t border-border">
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t("messages.placeholder")}
+          rows={1}
+          className="flex-1 bg-muted border border-border rounded-2xl px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && text.trim()) {
+              e.preventDefault();
+              send.mutate(text.trim());
+            }
+          }}
+        />
+        <button
+          onClick={() => text.trim() && send.mutate(text.trim())}
+          disabled={!text.trim() || send.isPending}
+          className="w-9 h-9 bg-primary text-primary-foreground rounded-full flex items-center justify-center disabled:opacity-40 shrink-0"
+        >
+          <Send className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Direct thread view (admin ↔ staff) ─────────────────────────────── */
 
 function DirectThreadView({ senderId, senderType, recipientId, recipientType, recipientName, recipientSubtitle, onBack }: {
   senderId: number;
@@ -569,7 +777,6 @@ function DirectThreadView({ senderId, senderType, recipientId, recipientType, re
     onSuccess: () => {
       setText("");
       qc.invalidateQueries({ queryKey: ["/api/messages/thread", senderId, recipientId, recipientType] });
-      qc.invalidateQueries({ queryKey: ["/api/messages/threads", senderId, senderType] });
       qc.invalidateQueries({ queryKey: ["/api/messages/threads/staff", senderId, senderType] });
     },
     onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
@@ -577,7 +784,6 @@ function DirectThreadView({ senderId, senderType, recipientId, recipientType, re
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden h-full">
-      {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
         <div className="flex-1 text-center min-w-0">
@@ -589,7 +795,6 @@ function DirectThreadView({ senderId, senderType, recipientId, recipientType, re
         <div className="w-10 shrink-0" />
       </div>
 
-      {/* Bubbles */}
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages && messages.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-8">{t("messages.start_thread")}</p>
@@ -613,7 +818,6 @@ function DirectThreadView({ senderId, senderType, recipientId, recipientType, re
         })}
       </div>
 
-      {/* Input bar */}
       <div className="px-4 pb-4 pt-2 flex items-end gap-2 shrink-0 border-t border-border">
         <textarea
           value={text}

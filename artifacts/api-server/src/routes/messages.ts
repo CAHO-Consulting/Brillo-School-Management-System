@@ -200,6 +200,39 @@ router.post("/announcements", async (req, res): Promise<void> => {
   });
 });
 
+/* ── Admin: all students with their parents (family-centric) ────────── */
+router.get("/admin/students", async (req, res): Promise<void> => {
+  const students = await db
+    .select({ student: studentsTable, classroom: classroomsTable })
+    .from(studentsTable)
+    .leftJoin(classroomsTable, eq(studentsTable.classroomId, classroomsTable.id))
+    .orderBy(studentsTable.firstName);
+
+  const result = await Promise.all(
+    students.map(async ({ student, classroom }) => {
+      const parentLinks = await db
+        .select({ parent: parentsTable })
+        .from(studentParentsTable)
+        .innerJoin(parentsTable, eq(studentParentsTable.parentId, parentsTable.id))
+        .where(eq(studentParentsTable.studentId, student.id));
+
+      return {
+        id: student.id,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        classroomName: classroom?.name ?? null,
+        parents: parentLinks.map(({ parent }) => ({
+          id: parent.id,
+          firstName: parent.firstName,
+          lastName: parent.lastName,
+        })),
+      };
+    }),
+  );
+
+  res.json(result);
+});
+
 /* ── Admin: all families with linked students ───────────────────────── */
 router.get("/admin/families", async (req, res): Promise<void> => {
   const parents = await db.select().from(parentsTable);
