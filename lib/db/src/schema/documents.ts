@@ -1,10 +1,10 @@
-import { pgTable, serial, integer, text, timestamp, date, varchar } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const documentsTable = pgTable("documents", {
   id: serial("id").primaryKey(),
-  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   uploadedById: integer("uploaded_by_id").notNull(),
   uploadedByType: text("uploaded_by_type").notNull(), // staff | parent
@@ -18,7 +18,7 @@ export const documentsTable = pgTable("documents", {
 
 export const auditLogTable = pgTable("audit_log", {
   id: serial("id").primaryKey(),
-  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
+  tenantId: integer("tenant_id").notNull().default(1),
   staffId: integer("staff_id").notNull(),
   action: text("action").notNull(),
   entityType: text("entity_type").notNull(),

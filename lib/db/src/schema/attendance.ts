@@ -1,10 +1,10 @@
-import { pgTable, serial, integer, timestamp, text, boolean, date, varchar } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, timestamp, text, boolean, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const attendanceTable = pgTable("attendance", {
   id: serial("id").primaryKey(),
-  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
+  tenantId: integer("tenant_id").notNull().default(1),
   studentId: integer("student_id").notNull(),
   date: date("date").notNull(),
   checkInTime: timestamp("check_in_time", { withTimezone: true }),
