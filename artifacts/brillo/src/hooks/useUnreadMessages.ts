@@ -19,7 +19,7 @@ export function useUnreadMessages(): number {
   const userId = USER_IDS[role];
   const userType = USER_TYPES[role];
 
-  // Unread from group conversations (teacher ↔ parents)
+  // Unread from group conversations (all roles — teacher, admin, parent all use conversations now)
   const { data: convUnread } = useQuery({
     queryKey: ["/api/conversations/unread-count", userId, userType],
     queryFn: async () => {
@@ -27,7 +27,7 @@ export function useUnreadMessages(): number {
       const convs = (await res.json()) as { unreadCount: number }[];
       return convs.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
     },
-    enabled: !!userId && !!userType && (role === "parent" || role === "elevated_teacher"),
+    enabled: !!userId && !!userType,
     refetchInterval: 30_000,
   });
 
