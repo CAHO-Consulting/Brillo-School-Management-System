@@ -218,6 +218,8 @@
   "messages.announce_select_classroom": "Select classroom",
   "messages.section_colleagues": "Colleagues",
   "messages.section_families": "Family Threads",
+  "messages.section_incoming_staff": "Incoming from Staff",
+  "messages.section_direct": "Direct Messages",
   "messages.lead_teacher_thread": "Lead Teacher",
   "messages.start_lead_teacher_thread": "Tap to start a conversation",
   "messages.start_staff_admin_thread": "Tap to message the Administration team",

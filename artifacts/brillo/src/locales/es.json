@@ -218,6 +218,8 @@
   "messages.announce_select_classroom": "Seleccionar salón",
   "messages.section_colleagues": "Colegas",
   "messages.section_families": "Hilos de Familias",
+  "messages.section_incoming_staff": "Mensajes entrantes del personal",
+  "messages.section_direct": "Mensajes directos",
   "messages.lead_teacher_thread": "Maestra Principal",
   "messages.start_lead_teacher_thread": "Toca para iniciar una conversación",
   "messages.start_staff_admin_thread": "Toca para escribirle a Administración",

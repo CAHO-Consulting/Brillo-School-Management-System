@@ -58,11 +58,14 @@ export default function TeacherMessages() {
     refetchInterval: 10000,
   });
 
-  const { staffDirectConv, staffAdminConv } = useMemo(() => {
-    const staffDirectConv = conversations.find((c) => c.staffGroup === "staff_direct") ?? null;
+  const { staffDirectConvs, staffAdminConv } = useMemo(() => {
+    const staffDirectConvs = conversations.filter((c) => c.staffGroup === "staff_direct");
     const staffAdminConv = conversations.find((c) => c.staffGroup === "staff_admin") ?? null;
-    return { staffDirectConv, staffAdminConv };
+    return { staffDirectConvs, staffAdminConv };
   }, [conversations]);
+
+  // For regular teacher: the one direct conv with the lead teacher (if any)
+  const staffDirectConv = staffDirectConvs[0] ?? null;
 
   function openConversation(conv: ConversationSummary) {
     setActiveConv(conv);
@@ -114,6 +117,7 @@ export default function TeacherMessages() {
         conversation={activeConv}
         senderId={staffId}
         senderType="staff"
+        isElevatedTeacher={isElevatedTeacher}
         onBack={() => {
           setActiveConv(null);
           qc.invalidateQueries({ queryKey: ["/api/conversations", staffId, "staff"] });
@@ -138,43 +142,71 @@ export default function TeacherMessages() {
             ))}
           </div>
         ) : (
-          <div className="space-y-2">
-            {/* Lead Teacher thread — only shown for regular teachers */}
+          <div className="space-y-4">
+            {/* Regular teacher: single Lead Teacher thread */}
             {!isElevatedTeacher && (
-              staffDirectConv ? (
-                <ColleagueDirectCard
-                  conv={staffDirectConv}
-                  leadTeacherName={LEAD_TEACHER_NAME}
-                  onClick={() => openConversation(staffDirectConv)}
-                />
-              ) : (
-                <InitiateColleagueCard
-                  label={t("messages.lead_teacher_thread")}
-                  sublabel={LEAD_TEACHER_NAME}
-                  hint={t("messages.start_lead_teacher_thread")}
-                  icon="teacher"
-                  isPending={openLeadTeacherThread.isPending}
-                  onClick={() => !anyPending && openLeadTeacherThread.mutate()}
-                />
-              )
+              <div className="space-y-2">
+                {staffDirectConv ? (
+                  <ColleagueDirectCard
+                    conv={staffDirectConv}
+                    displayName={LEAD_TEACHER_NAME}
+                    sublabel={t("messages.role_lead_teacher")}
+                    onClick={() => openConversation(staffDirectConv)}
+                  />
+                ) : (
+                  <InitiateColleagueCard
+                    label={t("messages.lead_teacher_thread")}
+                    sublabel={LEAD_TEACHER_NAME}
+                    hint={t("messages.start_lead_teacher_thread")}
+                    icon="teacher"
+                    isPending={openLeadTeacherThread.isPending}
+                    onClick={() => !anyPending && openLeadTeacherThread.mutate()}
+                  />
+                )}
+              </div>
+            )}
+
+            {/* Elevated teacher: list all incoming direct threads from teachers */}
+            {isElevatedTeacher && staffDirectConvs.length > 0 && (
+              <section>
+                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
+                  {t("messages.section_direct")}
+                </p>
+                <div className="space-y-2">
+                  {staffDirectConvs.map((conv) => {
+                    const other = conv.participants.find((p) => p.type === "staff" && p.id !== staffId);
+                    return (
+                      <ColleagueDirectCard
+                        key={conv.id}
+                        conv={conv}
+                        displayName={other?.name ?? t("messages.role_teacher")}
+                        sublabel={t("messages.role_teacher")}
+                        onClick={() => openConversation(conv)}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
             )}
 
             {/* Admin group thread */}
-            {staffAdminConv ? (
-              <ColleagueAdminCard
-                conv={staffAdminConv}
-                onClick={() => openConversation(staffAdminConv)}
-              />
-            ) : (
-              <InitiateColleagueCard
-                label={t("messages.administration")}
-                sublabel={t("messages.role_admin")}
-                hint={t("messages.start_staff_admin_thread")}
-                icon="admin"
-                isPending={openAdminThread.isPending}
-                onClick={() => !anyPending && openAdminThread.mutate()}
-              />
-            )}
+            <div className="space-y-2">
+              {staffAdminConv ? (
+                <ColleagueAdminCard
+                  conv={staffAdminConv}
+                  onClick={() => openConversation(staffAdminConv)}
+                />
+              ) : (
+                <InitiateColleagueCard
+                  label={t("messages.administration")}
+                  sublabel={t("messages.role_admin")}
+                  hint={t("messages.start_staff_admin_thread")}
+                  icon="admin"
+                  isPending={openAdminThread.isPending}
+                  onClick={() => !anyPending && openAdminThread.mutate()}
+                />
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -184,9 +216,10 @@ export default function TeacherMessages() {
 
 /* ── Colleague: existing direct (1-to-1) card ──────────────────────── */
 
-function ColleagueDirectCard({ conv, leadTeacherName, onClick }: {
+function ColleagueDirectCard({ conv, displayName, sublabel, onClick }: {
   conv: ConversationSummary;
-  leadTeacherName: string;
+  displayName: string;
+  sublabel: string;
   onClick: () => void;
 }) {
   const { t } = useI18n();
@@ -202,9 +235,9 @@ function ColleagueDirectCard({ conv, leadTeacherName, onClick }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-sm text-foreground">{leadTeacherName}</span>
+              <span className="font-semibold text-sm text-foreground">{displayName}</span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary shrink-0">
-                {t("messages.role_lead_teacher")}
+                {sublabel}
               </span>
             </div>
             <span className="text-xs text-muted-foreground shrink-0">{fmtTimestamp(conv.lastMessageAt)}</span>
@@ -311,10 +344,11 @@ function InitiateColleagueCard({ label, sublabel, hint, icon, isPending, onClick
 
 /* ── Shared conversation view ──────────────────────────────────────── */
 
-function ConversationView({ conversation, senderId, senderType, onBack }: {
+function ConversationView({ conversation, senderId, senderType, isElevatedTeacher, onBack }: {
   conversation: ConversationSummary;
   senderId: number;
   senderType: string;
+  isElevatedTeacher?: boolean;
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -330,7 +364,8 @@ function ConversationView({ conversation, senderId, senderType, onBack }: {
   let headerSub = "";
   if (isStaffDirect) {
     headerTitle = otherStaff[0]?.name ?? LEAD_TEACHER_NAME;
-    headerSub = t("messages.role_lead_teacher");
+    // If the elevated_teacher is viewing, the other party is a regular teacher
+    headerSub = isElevatedTeacher ? t("messages.role_teacher") : t("messages.role_lead_teacher");
   } else {
     headerTitle = t("messages.administration");
     headerSub = otherStaff.map((s) => s.name.split(" ")[0]).join(", ");
