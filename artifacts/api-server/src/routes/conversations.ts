@@ -99,18 +99,31 @@ router.get("/conversations", async (req, res): Promise<void> => {
         unreadCount = Number(unread[0]?.count ?? 0);
       }
 
-      // All participants
+      // All participants (with role for staff)
       const participantList = await db
         .select()
         .from(conversationParticipantsTable)
         .where(eq(conversationParticipantsTable.conversationId, conv.id));
 
       const participants = await Promise.all(
-        participantList.map(async (p) => ({
-          id: p.participantId,
-          type: p.participantType,
-          name: await getSenderName(p.participantId, p.participantType),
-        })),
+        participantList.map(async (p) => {
+          if (p.participantType === "staff") {
+            const [s] = await db.select().from(staffTable).where(eq(staffTable.id, p.participantId));
+            return {
+              id: p.participantId,
+              type: p.participantType,
+              name: s ? `${s.firstName} ${s.lastName}` : "Unknown",
+              role: s?.role ?? null,
+            };
+          }
+          const [par] = await db.select().from(parentsTable).where(eq(parentsTable.id, p.participantId));
+          return {
+            id: p.participantId,
+            type: p.participantType,
+            name: par ? `${par.firstName} ${par.lastName}` : "Unknown",
+            role: null,
+          };
+        }),
       );
 
       return {
@@ -190,9 +203,70 @@ router.post("/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // ── 2. Staff → Staff direct (1-to-1, no student) ────────────────────
+  // ── 2. Staff → Staff (role-aware routing) ───────────────────────────
   if (staffId && targetStaffId && !studentId) {
-    // Find existing conversation where both are participants and staffGroup = 'staff_direct'
+    // Look up both staff members' roles to decide thread type
+    const [initiatorRow] = await db.select().from(staffTable).where(eq(staffTable.id, staffId));
+    const [targetRow] = await db.select().from(staffTable).where(eq(staffTable.id, targetStaffId));
+
+    if (!initiatorRow || !targetRow) {
+      res.status(404).json({ error: "Staff not found" });
+      return;
+    }
+
+    const initiatorIsAdmin = ADMIN_ROLES.has(initiatorRow.role);
+    const targetIsAdmin = ADMIN_ROLES.has(targetRow.role);
+
+    // ── 2a. Admin → Teacher/Lead Teacher: staff_admin group thread ───────
+    // Reuses the teacher's existing staff_admin thread if one exists
+    if (initiatorIsAdmin && !targetIsAdmin) {
+      const targetConvRows = await db
+        .select({ convId: conversationParticipantsTable.conversationId })
+        .from(conversationParticipantsTable)
+        .innerJoin(conversationsTable, eq(conversationsTable.id, conversationParticipantsTable.conversationId))
+        .where(
+          and(
+            eq(conversationParticipantsTable.participantId, targetStaffId),
+            eq(conversationParticipantsTable.participantType, "staff"),
+            eq(conversationsTable.staffGroup, "staff_admin"),
+            isNull(conversationsTable.studentId),
+          ),
+        );
+
+      if (targetConvRows.length > 0) {
+        const convId = targetConvRows[0].convId;
+        if (content) {
+          await db.insert(conversationMessagesTable).values({ conversationId: convId, senderId: staffId, senderType: "staff", content });
+          await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, convId));
+        }
+        res.status(200).json({ id: convId, existing: true });
+        return;
+      }
+
+      // Create new staff_admin thread: target teacher + ALL admins
+      const [conv] = await db.insert(conversationsTable).values({ studentId: null, staffGroup: "staff_admin" }).returning();
+      await db.insert(conversationParticipantsTable).values({ conversationId: conv.id, participantId: targetStaffId, participantType: "staff" });
+
+      const adminStaff = await db.select().from(staffTable).where(inArray(staffTable.role, ["administrator", "super_admin"]));
+      if (adminStaff.length > 0) {
+        await db.insert(conversationParticipantsTable).values(
+          adminStaff.map((s) => ({ conversationId: conv.id, participantId: s.id, participantType: "staff" as const })),
+        );
+      }
+
+      if (content) {
+        await db.insert(conversationMessagesTable).values({ conversationId: conv.id, senderId: staffId, senderType: "staff", content });
+        await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, conv.id));
+      }
+
+      logger.info({ convId: conv.id, staffId, targetStaffId }, "Admin→Teacher group conversation created");
+      res.status(201).json({ id: conv.id, existing: false });
+      return;
+    }
+
+    // ── 2b. All other staff-to-staff cases: staff_direct 1-to-1 ─────────
+    //   • Teacher → Lead Teacher
+    //   • Admin ↔ Admin / Super Admin
     const myConvIds = await db
       .select({ convId: conversationParticipantsTable.conversationId })
       .from(conversationParticipantsTable)
