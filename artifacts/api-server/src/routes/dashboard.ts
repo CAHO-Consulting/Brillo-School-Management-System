@@ -69,6 +69,29 @@ router.get("/dashboard", async (_req, res): Promise<void> => {
     };
   }));
 
+  // 7-day check-in trend (students who checked in each day, regardless of check-out)
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  const trendResult = await db.execute(
+    sql`SELECT date::text AS day, COUNT(*) AS cnt
+        FROM attendance
+        WHERE date >= ${sevenDaysAgo.toISOString().slice(0, 10)}
+          AND check_in_time IS NOT NULL
+        GROUP BY date
+        ORDER BY date ASC`
+  );
+  // Fill in any missing days with 0 so the sparkline has 7 points
+  const trendMap = new Map(
+    (trendResult.rows as any[]).map((r) => [r.day, Number(r.cnt)])
+  );
+  const checkinTrend: { day: string; count: number }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    checkinTrend.push({ day: key, count: trendMap.get(key) ?? 0 });
+  }
+
   res.json({
     totalCheckedIn,
     staffClockedIn,
@@ -77,6 +100,7 @@ router.get("/dashboard", async (_req, res): Promise<void> => {
     unpaidInvoicesTotalCents,
     classroomOccupancy,
     recentActivity,
+    checkinTrend,
   });
 });
 
