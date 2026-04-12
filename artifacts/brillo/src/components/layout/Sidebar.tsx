@@ -24,6 +24,7 @@ function navFor(role: string): NavItem[] {
       return [
         { key: "nav.my_room",  path: "/attendance",  icon: <DoorOpen className="w-5 h-5" /> },
         { key: "nav.log",      path: "/infant-logs", icon: <Baby className="w-5 h-5" /> },
+        { key: "nav.messages", path: "/messages",    icon: <MessageCircle className="w-5 h-5" /> },
         { key: "nav.profile",  path: "/activity",    icon: <User className="w-5 h-5" /> },
       ];
     case "elevated_teacher":

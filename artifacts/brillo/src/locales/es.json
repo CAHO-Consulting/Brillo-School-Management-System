@@ -216,6 +216,12 @@
   "messages.announce_audience": "Audiencia",
   "messages.announce_send": "Enviar Anuncio",
   "messages.announce_select_classroom": "Seleccionar salón",
+  "messages.section_colleagues": "Colegas",
+  "messages.section_families": "Hilos de Familias",
+  "messages.lead_teacher_thread": "Maestra Principal",
+  "messages.start_lead_teacher_thread": "Toca para iniciar una conversación",
+  "messages.start_staff_admin_thread": "Toca para escribirle a Administración",
+  "messages.no_family_threads": "Sin hilos de familias aún. Toca redactar para iniciar uno.",
 
   "attendance.title": "Asistencia",
   "attendance.present": "Presentes",

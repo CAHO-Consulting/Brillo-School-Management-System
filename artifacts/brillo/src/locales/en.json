@@ -216,6 +216,12 @@
   "messages.announce_audience": "Audience",
   "messages.announce_send": "Send Announcement",
   "messages.announce_select_classroom": "Select classroom",
+  "messages.section_colleagues": "Colleagues",
+  "messages.section_families": "Family Threads",
+  "messages.lead_teacher_thread": "Lead Teacher",
+  "messages.start_lead_teacher_thread": "Tap to start a conversation",
+  "messages.start_staff_admin_thread": "Tap to message the Administration team",
+  "messages.no_family_threads": "No family threads yet. Tap compose to start one.",
 
   "attendance.title": "Attendance",
   "attendance.present": "Present",

@@ -3,12 +3,14 @@ import { useRole } from "@/lib/role";
 
 const USER_IDS: Record<string, number> = {
   parent: 1,
+  teacher: 1,
   elevated_teacher: 3,
   admin: 5,
   super_admin: 6,
 };
 const USER_TYPES: Record<string, string> = {
   parent: "parent",
+  teacher: "staff",
   elevated_teacher: "staff",
   admin: "staff",
   super_admin: "staff",

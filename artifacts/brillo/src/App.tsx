@@ -65,6 +65,7 @@ function AppRoutes() {
           <Route path="/attendance" component={TeacherAttendance} />
           <Route path="/infant-logs" component={InfantLogs} />
           <Route path="/activity" component={TeacherActivity} />
+          <Route path="/messages" component={TeacherMessages} />
           <Route path="/clock" component={TeacherClock} />
           <Route component={NotFound} />
         </Switch>

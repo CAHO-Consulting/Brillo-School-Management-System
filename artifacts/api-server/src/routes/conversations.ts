@@ -9,7 +9,7 @@ import {
   parentsTable,
   staffTable,
 } from "@workspace/db";
-import { eq, and, inArray, sql, desc } from "drizzle-orm";
+import { eq, and, inArray, isNull, sql, desc } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -32,7 +32,6 @@ router.get("/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // Find conversations where this user is a participant
   const participantRows = await db
     .select({ conversationId: conversationParticipantsTable.conversationId, lastReadAt: conversationParticipantsTable.lastReadAt })
     .from(conversationParticipantsTable)
@@ -59,11 +58,10 @@ router.get("/conversations", async (req, res): Promise<void> => {
 
   const result = await Promise.all(
     conversations.map(async (conv) => {
-      // Student info
-      const [student] = await db
-        .select()
-        .from(studentsTable)
-        .where(eq(studentsTable.id, conv.studentId));
+      // Student info (null for staff-to-staff threads)
+      const student = conv.studentId
+        ? (await db.select().from(studentsTable).where(eq(studentsTable.id, conv.studentId)))[0] ?? null
+        : null;
 
       // Last message
       const [lastMsg] = await db
@@ -73,7 +71,7 @@ router.get("/conversations", async (req, res): Promise<void> => {
         .orderBy(desc(conversationMessagesTable.sentAt))
         .limit(1);
 
-      // Unread count: messages after lastReadAt
+      // Unread count
       const lastRead = lastReadMap.get(conv.id);
       let unreadCount = 0;
       if (lastRead) {
@@ -84,13 +82,11 @@ router.get("/conversations", async (req, res): Promise<void> => {
             and(
               eq(conversationMessagesTable.conversationId, conv.id),
               sql`${conversationMessagesTable.sentAt} > ${lastRead}`,
-              // don't count own messages
               sql`NOT (${conversationMessagesTable.senderId} = ${userId} AND ${conversationMessagesTable.senderType} = ${userType})`,
             ),
           );
         unreadCount = Number(unread[0]?.count ?? 0);
       } else {
-        // Never read — count all messages not from this user
         const unread = await db
           .select({ count: sql<number>`count(*)` })
           .from(conversationMessagesTable)
@@ -119,8 +115,8 @@ router.get("/conversations", async (req, res): Promise<void> => {
 
       return {
         id: conv.id,
-        studentId: conv.studentId,
-        studentName: student ? `${student.firstName} ${student.lastName}` : "Unknown",
+        studentId: conv.studentId ?? null,
+        studentName: student ? `${student.firstName} ${student.lastName}` : null,
         staffGroup: conv.staffGroup,
         lastMessage: lastMsg?.content ?? null,
         lastMessageAt: lastMsg?.sentAt?.toISOString() ?? conv.createdAt.toISOString(),
@@ -141,16 +137,120 @@ function staffGroupForRole(role: string): "admin" | "teacher" {
   return ADMIN_ROLES.has(role) ? "admin" : "teacher";
 }
 
-/* ── Get or create conversation for a student (one per student per staff group) */
+/* ── POST /conversations — create or find a conversation ────────────── */
 router.post("/conversations", async (req, res): Promise<void> => {
-  const { staffId, parentId, studentId, content } = req.body;
-  if (!studentId) {
-    res.status(400).json({ error: "studentId required" });
+  const { staffId, parentId, studentId, targetStaffId, adminGroup, content } = req.body;
+
+  // ── 1. Staff → Admin group (no student) ─────────────────────────────
+  if (staffId && adminGroup && !studentId) {
+    const myConvRows = await db
+      .select({ convId: conversationParticipantsTable.conversationId })
+      .from(conversationParticipantsTable)
+      .innerJoin(conversationsTable, eq(conversationsTable.id, conversationParticipantsTable.conversationId))
+      .where(
+        and(
+          eq(conversationParticipantsTable.participantId, staffId),
+          eq(conversationParticipantsTable.participantType, "staff"),
+          eq(conversationsTable.staffGroup, "staff_admin"),
+          isNull(conversationsTable.studentId),
+        ),
+      );
+
+    if (myConvRows.length > 0) {
+      const convId = myConvRows[0].convId;
+      if (content) {
+        await db.insert(conversationMessagesTable).values({ conversationId: convId, senderId: staffId, senderType: "staff", content });
+        await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, convId));
+      }
+      res.status(200).json({ id: convId, existing: true });
+      return;
+    }
+
+    // Create new staff→admin thread
+    const [conv] = await db.insert(conversationsTable).values({ studentId: null, staffGroup: "staff_admin" }).returning();
+
+    // Add initiating staff member
+    await db.insert(conversationParticipantsTable).values({ conversationId: conv.id, participantId: staffId, participantType: "staff" });
+
+    // Add ALL administrator + super_admin staff
+    const adminStaff = await db.select().from(staffTable).where(inArray(staffTable.role, ["administrator", "super_admin"]));
+    if (adminStaff.length > 0) {
+      await db.insert(conversationParticipantsTable).values(
+        adminStaff.map((s) => ({ conversationId: conv.id, participantId: s.id, participantType: "staff" as const })),
+      );
+    }
+
+    if (content) {
+      await db.insert(conversationMessagesTable).values({ conversationId: conv.id, senderId: staffId, senderType: "staff", content });
+      await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, conv.id));
+    }
+
+    logger.info({ convId: conv.id, staffId }, "Staff→Admin group conversation created");
+    res.status(201).json({ id: conv.id, existing: false });
     return;
   }
 
-  // ── Parent-initiated path: always targets the admin group ──────────────
-  if (parentId && !staffId) {
+  // ── 2. Staff → Staff direct (1-to-1, no student) ────────────────────
+  if (staffId && targetStaffId && !studentId) {
+    // Find existing conversation where both are participants and staffGroup = 'staff_direct'
+    const myConvIds = await db
+      .select({ convId: conversationParticipantsTable.conversationId })
+      .from(conversationParticipantsTable)
+      .innerJoin(conversationsTable, eq(conversationsTable.id, conversationParticipantsTable.conversationId))
+      .where(
+        and(
+          eq(conversationParticipantsTable.participantId, staffId),
+          eq(conversationParticipantsTable.participantType, "staff"),
+          eq(conversationsTable.staffGroup, "staff_direct"),
+          isNull(conversationsTable.studentId),
+        ),
+      );
+
+    let existingConvId: number | undefined;
+    if (myConvIds.length > 0) {
+      const ids = myConvIds.map((r) => r.convId);
+      const [match] = await db
+        .select({ convId: conversationParticipantsTable.conversationId })
+        .from(conversationParticipantsTable)
+        .where(
+          and(
+            inArray(conversationParticipantsTable.conversationId, ids),
+            eq(conversationParticipantsTable.participantId, targetStaffId),
+            eq(conversationParticipantsTable.participantType, "staff"),
+          ),
+        )
+        .limit(1);
+      existingConvId = match?.convId;
+    }
+
+    if (existingConvId) {
+      if (content) {
+        await db.insert(conversationMessagesTable).values({ conversationId: existingConvId, senderId: staffId, senderType: "staff", content });
+        await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, existingConvId));
+      }
+      res.status(200).json({ id: existingConvId, existing: true });
+      return;
+    }
+
+    // Create new 1-to-1 thread
+    const [conv] = await db.insert(conversationsTable).values({ studentId: null, staffGroup: "staff_direct" }).returning();
+    await db.insert(conversationParticipantsTable).values([
+      { conversationId: conv.id, participantId: staffId, participantType: "staff" },
+      { conversationId: conv.id, participantId: targetStaffId, participantType: "staff" },
+    ]);
+
+    if (content) {
+      await db.insert(conversationMessagesTable).values({ conversationId: conv.id, senderId: staffId, senderType: "staff", content });
+      await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, conv.id));
+    }
+
+    logger.info({ convId: conv.id, staffId, targetStaffId }, "Staff direct conversation created");
+    res.status(201).json({ id: conv.id, existing: false });
+    return;
+  }
+
+  // ── 3. Parent-initiated path: always admin group, tied to a student ──
+  if (parentId && !staffId && studentId) {
     const staffGroup = "admin";
 
     const [existingConv] = await db
@@ -161,7 +261,6 @@ router.post("/conversations", async (req, res): Promise<void> => {
       .limit(1);
 
     if (existingConv) {
-      // Ensure this parent is a participant (idempotent)
       const [already] = await db
         .select()
         .from(conversationParticipantsTable)
@@ -173,41 +272,25 @@ router.post("/conversations", async (req, res): Promise<void> => {
           ),
         );
       if (!already) {
-        await db.insert(conversationParticipantsTable).values({
-          conversationId: existingConv.id,
-          participantId: parentId,
-          participantType: "parent",
-        });
+        await db.insert(conversationParticipantsTable).values({ conversationId: existingConv.id, participantId: parentId, participantType: "parent" });
       }
       if (content) {
-        await db.insert(conversationMessagesTable).values({
-          conversationId: existingConv.id,
-          senderId: parentId,
-          senderType: "parent",
-          content,
-        });
+        await db.insert(conversationMessagesTable).values({ conversationId: existingConv.id, senderId: parentId, senderType: "parent", content });
         await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, existingConv.id));
       }
       res.status(200).json({ id: existingConv.id, existing: true });
       return;
     }
 
-    // Create new admin-group conversation
     const [conv] = await db.insert(conversationsTable).values({ studentId, staffGroup }).returning();
 
-    // Auto-add ALL admin + super_admin staff
-    const adminStaff = await db
-      .select()
-      .from(staffTable)
-      .where(inArray(staffTable.role, ["administrator", "super_admin"]));
-
+    const adminStaff = await db.select().from(staffTable).where(inArray(staffTable.role, ["administrator", "super_admin"]));
     if (adminStaff.length > 0) {
       await db.insert(conversationParticipantsTable).values(
         adminStaff.map((s) => ({ conversationId: conv.id, participantId: s.id, participantType: "staff" as const })),
       );
     }
 
-    // Add ALL parents of the student
     const parentLinks = await db
       .select({ parentId: studentParentsTable.parentId })
       .from(studentParentsTable)
@@ -220,12 +303,7 @@ router.post("/conversations", async (req, res): Promise<void> => {
     }
 
     if (content) {
-      await db.insert(conversationMessagesTable).values({
-        conversationId: conv.id,
-        senderId: parentId,
-        senderType: "parent",
-        content,
-      });
+      await db.insert(conversationMessagesTable).values({ conversationId: conv.id, senderId: parentId, senderType: "parent", content });
       await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, conv.id));
     }
 
@@ -234,13 +312,16 @@ router.post("/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // ── Staff-initiated path ───────────────────────────────────────────────
+  // ── 4. Staff-initiated student thread (teacher ↔ parents) ───────────
   if (!staffId) {
-    res.status(400).json({ error: "staffId or parentId required" });
+    res.status(400).json({ error: "staffId, parentId, or targetStaffId required" });
+    return;
+  }
+  if (!studentId) {
+    res.status(400).json({ error: "studentId required for student thread" });
     return;
   }
 
-  // Determine which group (teacher | admin) this staff member belongs to
   const [staffRow] = await db.select().from(staffTable).where(eq(staffTable.id, staffId));
   if (!staffRow) {
     res.status(404).json({ error: "Staff not found" });
@@ -248,21 +329,14 @@ router.post("/conversations", async (req, res): Promise<void> => {
   }
   const staffGroup = staffGroupForRole(staffRow.role);
 
-  // Find existing conversation for this student + group
   const [existingConv] = await db
     .select()
     .from(conversationsTable)
-    .where(
-      and(
-        eq(conversationsTable.studentId, studentId),
-        eq(conversationsTable.staffGroup, staffGroup),
-      ),
-    )
+    .where(and(eq(conversationsTable.studentId, studentId), eq(conversationsTable.staffGroup, staffGroup)))
     .orderBy(conversationsTable.id)
     .limit(1);
 
   if (existingConv) {
-    // Ensure this staff member is a participant (idempotent join)
     const [alreadyIn] = await db
       .select()
       .from(conversationParticipantsTable)
@@ -275,44 +349,22 @@ router.post("/conversations", async (req, res): Promise<void> => {
       );
 
     if (!alreadyIn) {
-      await db.insert(conversationParticipantsTable).values({
-        conversationId: existingConv.id,
-        participantId: staffId,
-        participantType: "staff",
-      });
+      await db.insert(conversationParticipantsTable).values({ conversationId: existingConv.id, participantId: staffId, participantType: "staff" });
     }
 
     if (content) {
-      await db.insert(conversationMessagesTable).values({
-        conversationId: existingConv.id,
-        senderId: staffId,
-        senderType: "staff",
-        content,
-      });
-      await db
-        .update(conversationsTable)
-        .set({ lastMessageAt: new Date() })
-        .where(eq(conversationsTable.id, existingConv.id));
+      await db.insert(conversationMessagesTable).values({ conversationId: existingConv.id, senderId: staffId, senderType: "staff", content });
+      await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, existingConv.id));
     }
 
     res.status(200).json({ id: existingConv.id, existing: true });
     return;
   }
 
-  // No conversation exists yet — create one for this student + staffGroup
-  const [conv] = await db
-    .insert(conversationsTable)
-    .values({ studentId, staffGroup })
-    .returning();
+  const [conv] = await db.insert(conversationsTable).values({ studentId, staffGroup }).returning();
 
-  // Add the initiating staff member
-  await db.insert(conversationParticipantsTable).values({
-    conversationId: conv.id,
-    participantId: staffId,
-    participantType: "staff",
-  });
+  await db.insert(conversationParticipantsTable).values({ conversationId: conv.id, participantId: staffId, participantType: "staff" });
 
-  // Add ALL parents of the student
   const parentLinks = await db
     .select({ parentId: studentParentsTable.parentId })
     .from(studentParentsTable)
@@ -320,28 +372,16 @@ router.post("/conversations", async (req, res): Promise<void> => {
 
   if (parentLinks.length > 0) {
     await db.insert(conversationParticipantsTable).values(
-      parentLinks.map((l) => ({
-        conversationId: conv.id,
-        participantId: l.parentId,
-        participantType: "parent" as const,
-      })),
+      parentLinks.map((l) => ({ conversationId: conv.id, participantId: l.parentId, participantType: "parent" as const })),
     );
   }
 
   if (content) {
-    await db.insert(conversationMessagesTable).values({
-      conversationId: conv.id,
-      senderId: staffId,
-      senderType: "staff",
-      content,
-    });
-    await db
-      .update(conversationsTable)
-      .set({ lastMessageAt: new Date() })
-      .where(eq(conversationsTable.id, conv.id));
+    await db.insert(conversationMessagesTable).values({ conversationId: conv.id, senderId: staffId, senderType: "staff", content });
+    await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, conv.id));
   }
 
-  logger.info({ convId: conv.id, studentId, staffId }, "Conversation created");
+  logger.info({ convId: conv.id, studentId, staffId }, "Student conversation created");
   res.status(201).json({ id: conv.id, existing: false });
 });
 
@@ -382,7 +422,6 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
     return;
   }
 
-  // Validate sender is a participant
   const [participant] = await db
     .select()
     .from(conversationParticipantsTable)
@@ -404,10 +443,7 @@ router.post("/conversations/:id/messages", async (req, res): Promise<void> => {
     .values({ conversationId: convId, senderId, senderType, content })
     .returning();
 
-  await db
-    .update(conversationsTable)
-    .set({ lastMessageAt: new Date() })
-    .where(eq(conversationsTable.id, convId));
+  await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, convId));
 
   const senderName = await getSenderName(senderId, senderType);
 

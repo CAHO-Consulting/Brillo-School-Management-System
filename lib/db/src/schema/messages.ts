@@ -31,8 +31,8 @@ export const announcementsTable = pgTable("announcements", {
 export const conversationsTable = pgTable("conversations", {
   id: serial("id").primaryKey(),
   tenantId: integer("tenant_id").notNull().default(1),
-  studentId: integer("student_id").notNull(),
-  staffGroup: text("staff_group").notNull().default("teacher"), // 'teacher' | 'admin'
+  studentId: integer("student_id"), // null for staff-to-staff threads
+  staffGroup: text("staff_group").notNull().default("teacher"), // 'teacher' | 'admin' | 'staff_direct' | 'staff_admin'
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
 });
