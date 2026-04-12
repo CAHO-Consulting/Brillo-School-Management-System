@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ageLabel, fmtDate } from "@/lib/fmt";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ageLabel, fmtDate, fmtCurrency, fmtTimestamp } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
-import { Search } from "lucide-react";
+import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
+import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { toast } from "@/hooks/use-toast";
+
+/* ─────────────────────────────── List view ──────────────────────── */
 
 export default function AdminStudents() {
   const { t } = useI18n();
@@ -34,7 +38,12 @@ export default function AdminStudents() {
   );
 
   if (selectedStudent) {
-    return <StudentDetail student={selectedStudent} onBack={() => setSelectedStudent(null)} />;
+    return (
+      <StudentDetail
+        student={selectedStudent}
+        onBack={() => setSelectedStudent(null)}
+      />
+    );
   }
 
   return (
@@ -102,7 +111,7 @@ export default function AdminStudents() {
                       {s.classroomName} · {ageLabel(s.dateOfBirth)}
                     </div>
                   </div>
-                  <div className={`w-2 h-2 rounded-full ${s.status === "active" ? "bg-secondary" : "bg-muted-foreground"}`} />
+                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                 </div>
               </button>
             ))}
@@ -115,25 +124,40 @@ export default function AdminStudents() {
   );
 }
 
+/* ─────────────────────────────── Detail (tabbed) ────────────────── */
+
+type ProfileTab = "info" | "billing" | "docs" | "activity";
+
 function StudentDetail({ student, onBack }: { student: any; onBack: () => void }) {
   const { t } = useI18n();
+  const [tab, setTab] = useState<ProfileTab>("info");
 
-  const { data: profile } = useQuery({
-    queryKey: ["/api/students/profile", student.id],
+  const { data: profile, isLoading: profileLoading } = useQuery({
+    queryKey: ["/api/students/detail", student.id],
     queryFn: async () => {
-      const res = await fetch(`/api/students/${student.id}/profile`);
+      const res = await fetch(`/api/students/${student.id}`);
       return res.json() as Promise<any>;
     },
   });
 
+  const TABS: { key: ProfileTab; label: string }[] = [
+    { key: "info",     label: t("students.tab_info") },
+    { key: "billing",  label: t("students.tab_billing") },
+    { key: "docs",     label: t("students.tab_docs") },
+    { key: "activity", label: t("students.tab_activity") },
+  ];
+
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
+    <div className="flex flex-col flex-1 overflow-hidden h-full">
+      {/* Top nav */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <button onClick={onBack} className="text-primary text-sm font-medium">{t("common.back")}</button>
         <span className="font-semibold text-sm text-foreground flex-1 text-center">{t("students.profile")}</span>
         <div className="w-10" />
       </div>
-      <div className="px-4 md:px-6 py-4 md:py-6 space-y-4 max-w-4xl">
+
+      {/* Hero */}
+      <div className="px-4 md:px-6 pt-5 pb-4 shrink-0 border-b border-border bg-card">
         <div className="flex items-center gap-4">
           <Avatar firstName={student.firstName} lastName={student.lastName} size="lg" />
           <div>
@@ -141,55 +165,481 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
               {student.firstName} {student.lastName}
             </div>
             <div className="text-sm text-muted-foreground">{student.classroomName}</div>
-            <div className="text-xs text-muted-foreground">{ageLabel(student.dateOfBirth)} · {t("students.dob")} {fmtDate(student.dateOfBirth)}</div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {ageLabel(student.dateOfBirth)} · {t("students.dob")} {fmtDate(student.dateOfBirth)}
+              {student.enrollmentDate && (
+                <> · {t("students.enrollment", { date: fmtDate(student.enrollmentDate) })}</>
+              )}
+            </div>
           </div>
         </div>
-
-        {profile?.parents && profile.parents.length > 0 && (
-          <section>
-            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.parents_guardians")}</h3>
-            <div className="space-y-2">
-              {profile.parents.map((p: any, i: number) => (
-                <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
-                  <Avatar firstName={p.firstName} lastName={p.lastName} size="sm" colorIndex={i + 2} />
-                  <div>
-                    <div className="text-sm font-medium text-foreground">{p.firstName} {p.lastName}</div>
-                    <div className="text-xs text-muted-foreground">{p.email} · {p.phone}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {profile?.authorizedPickups && profile.authorizedPickups.length > 0 && (
-          <section>
-            <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.authorized_pickups")}</h3>
-            <div className="space-y-2">
-              {profile.authorizedPickups.map((p: any, i: number) => (
-                <div key={i} className="bg-card border border-card-border rounded-2xl p-3">
-                  <div className="text-sm font-medium text-foreground">{p.name}</div>
-                  <div className="text-xs text-muted-foreground">{p.relationship} · {p.phone}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {student.allergies && (
-          <div className="bg-destructive/10 border border-destructive/20 rounded-2xl p-3">
-            <div className="text-xs font-semibold text-destructive mb-1">{t("students.allergies")}</div>
-            <div className="text-sm text-foreground">{student.allergies}</div>
-          </div>
-        )}
-
-        {student.medicalNotes && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
-            <div className="text-xs font-semibold text-amber-700 mb-1">{t("students.medical_notes")}</div>
-            <div className="text-sm text-foreground">{student.medicalNotes}</div>
-          </div>
-        )}
       </div>
+
+      {/* Tab bar */}
+      <div className="flex border-b border-border shrink-0 overflow-x-auto bg-background">
+        {TABS.map((tb) => (
+          <button
+            key={tb.key}
+            onClick={() => setTab(tb.key)}
+            className={`shrink-0 px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
+              tab === tb.key
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {tb.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="px-4 md:px-6 py-5 max-w-3xl space-y-5">
+          {tab === "info"     && <InfoTab profile={profile} student={student} isLoading={profileLoading} />}
+          {tab === "billing"  && <BillingTab studentId={student.id} billingPlan={profile?.billingPlan ?? null} />}
+          {tab === "docs"     && <DocsTab studentId={student.id} />}
+          {tab === "activity" && <ActivityTab studentId={student.id} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Info tab ─────────────────────────────────────────────────────── */
+
+function InfoTab({ profile, student, isLoading }: { profile: any; student: any; isLoading: boolean }) {
+  const { t } = useI18n();
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-20" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Alerts */}
+      {student.allergies && (
+        <div className="bg-destructive/10 border border-destructive/20 rounded-2xl p-3">
+          <div className="text-xs font-semibold text-destructive mb-1">{t("students.allergies")}</div>
+          <div className="text-sm text-foreground">{student.allergies}</div>
+        </div>
+      )}
+      {student.medicalNotes && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+          <div className="text-xs font-semibold text-amber-700 mb-1">{t("students.medical_notes")}</div>
+          <div className="text-sm text-foreground">{student.medicalNotes}</div>
+        </div>
+      )}
+
+      {/* Parents / Guardians */}
+      {profile?.parents && profile.parents.length > 0 && (
+        <section>
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.parents_guardians")}</h3>
+          <div className="space-y-2">
+            {profile.parents.map((p: any, i: number) => (
+              <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
+                <Avatar firstName={p.firstName} lastName={p.lastName} size="sm" colorIndex={i + 2} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-foreground">{p.firstName} {p.lastName}</div>
+                  <div className="text-xs text-muted-foreground">{p.relationship}</div>
+                  <div className="text-xs text-muted-foreground">{p.email} · {p.phone}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Authorized Pickups */}
+      <AuthorizedPickupsSection
+        studentId={student.id}
+        studentName={`${student.firstName} ${student.lastName}`}
+        pickups={profile?.authorizedPickups ?? []}
+      />
+    </div>
+  );
+}
+
+/* ── Authorized pickups (editable) ──────────────────────────────── */
+
+function AuthorizedPickupsSection({
+  studentId,
+  studentName,
+  pickups,
+}: {
+  studentId: number;
+  studentName: string;
+  pickups: any[];
+}) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ name: "", relationship: "", idFileName: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [removingId, setRemovingId] = useState<number | null>(null);
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["/api/students/detail", studentId] });
+
+  const addPickup = useMutation({
+    mutationFn: async () => {
+      const errs: Record<string, string> = {};
+      if (!form.name.trim()) errs.name = t("profile.pickup_err_name");
+      if (!form.relationship.trim()) errs.relationship = t("profile.pickup_err_relationship");
+      if (!form.idFileName.trim()) errs.idFileName = t("profile.pickup_err_id");
+      if (Object.keys(errs).length) { setErrors(errs); throw new Error("validation"); }
+      setErrors({});
+      const res = await fetch(`/api/students/${studentId}/authorized-pickups`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.name.trim(), relationship: form.relationship.trim(), idFileName: form.idFileName.trim() }),
+      });
+      if (!res.ok) throw new Error("failed");
+    },
+    onSuccess: () => {
+      toast({ title: t("profile.pickup_added") });
+      setForm({ name: "", relationship: "", idFileName: "" });
+      setShowForm(false);
+      invalidate();
+    },
+    onError: (e: any) => {
+      if (e?.message !== "validation") toast({ title: t("profile.pickup_add_failed"), variant: "destructive" });
+    },
+  });
+
+  const removePickup = useMutation({
+    mutationFn: async (pickupId: number) => {
+      setRemovingId(pickupId);
+      const res = await fetch(`/api/authorized-pickups/${pickupId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("failed");
+    },
+    onSuccess: () => {
+      toast({ title: t("profile.pickup_removed") });
+      invalidate();
+    },
+    onError: () => toast({ title: t("profile.pickup_remove_failed"), variant: "destructive" }),
+    onSettled: () => setRemovingId(null),
+  });
+
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("students.authorized_pickups")}</h3>
+        <button
+          onClick={() => setShowForm((v) => !v)}
+          className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          {t("students.add_pickup")}
+        </button>
+      </div>
+
+      {/* Add form */}
+      {showForm && (
+        <div className="bg-muted border border-border rounded-2xl p-4 mb-3 space-y-3">
+          <div>
+            <label className="text-xs font-medium text-foreground block mb-1">{t("profile.pickup_name_label")}</label>
+            <input
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder={t("profile.pickup_name_placeholder")}
+              className="w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            {errors.name && <p className="text-xs text-destructive mt-1">{errors.name}</p>}
+          </div>
+          <div>
+            <label className="text-xs font-medium text-foreground block mb-1">{t("profile.pickup_relationship_label")}</label>
+            <input
+              value={form.relationship}
+              onChange={(e) => setForm((f) => ({ ...f, relationship: e.target.value }))}
+              placeholder={t("profile.pickup_relationship_placeholder")}
+              className="w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            {errors.relationship && <p className="text-xs text-destructive mt-1">{errors.relationship}</p>}
+          </div>
+          <div>
+            <label className="text-xs font-medium text-foreground block mb-1">{t("students.add_pickup_id_label")}</label>
+            <input
+              value={form.idFileName}
+              onChange={(e) => setForm((f) => ({ ...f, idFileName: e.target.value }))}
+              placeholder={t("students.add_pickup_id_placeholder")}
+              className="w-full bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            {errors.idFileName && <p className="text-xs text-destructive mt-1">{errors.idFileName}</p>}
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => addPickup.mutate()}
+              disabled={addPickup.isPending}
+              className="flex-1 bg-primary text-primary-foreground text-sm font-medium py-2 rounded-xl disabled:opacity-60"
+            >
+              {addPickup.isPending ? t("profile.pickup_submitting") : t("profile.pickup_submit")}
+            </button>
+            <button
+              onClick={() => { setShowForm(false); setErrors({}); setForm({ name: "", relationship: "", idFileName: "" }); }}
+              className="px-4 bg-muted border border-border text-sm rounded-xl text-muted-foreground"
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pickup list */}
+      {pickups.length === 0 && !showForm ? (
+        <div className="bg-card border border-card-border rounded-2xl p-4 text-center text-sm text-muted-foreground">
+          {t("students.no_pickups")}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {pickups.map((p: any) => (
+            <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-secondary/15 flex items-center justify-center shrink-0">
+                <UserCheck className="w-4 h-4 text-secondary" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium text-foreground">{p.name}</div>
+                <div className="text-xs text-muted-foreground">{p.relationship}{p.idFileName && ` · ${p.idFileName}`}</div>
+              </div>
+              <button
+                onClick={() => removePickup.mutate(p.id)}
+                disabled={removingId === p.id}
+                aria-label={t("profile.pickup_remove_aria")}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-40"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ── Billing tab ──────────────────────────────────────────────────── */
+
+function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan: any | null }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+
+  const { data: invoices, isLoading } = useQuery({
+    queryKey: ["/api/students/invoices", studentId],
+    queryFn: async () => {
+      const res = await fetch(`/api/students/${studentId}/invoices`);
+      return res.json() as Promise<any[]>;
+    },
+  });
+
+  const markPaid = useMutation({
+    mutationFn: async (invoiceId: number) => {
+      const res = await fetch(`/api/invoices/${invoiceId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "paid" }),
+      });
+      if (!res.ok) throw new Error("Failed");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/students/invoices", studentId] });
+      toast({ title: t("billing.toast_marked_paid") });
+    },
+    onError: () => toast({ title: t("billing.toast_update_failed"), variant: "destructive" }),
+  });
+
+  return (
+    <div className="space-y-4">
+      {/* Billing plan card */}
+      <section>
+        <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.billing_plan")}</h3>
+        {billingPlan ? (
+          <div className="bg-card border border-card-border rounded-2xl p-4">
+            <div className="font-semibold text-sm text-foreground">{billingPlan.name}</div>
+            <div className="text-xs text-muted-foreground mt-1">
+              {fmtCurrency(billingPlan.rateCents)}
+              {billingPlan.cycle === "monthly" ? t("billing.plan_cycle_monthly")
+                : billingPlan.cycle === "weekly" ? t("billing.plan_cycle_weekly")
+                : t("billing.plan_cycle_annually")}
+            </div>
+          </div>
+        ) : (
+          <div className="bg-card border border-card-border rounded-2xl p-4 text-sm text-muted-foreground">
+            {t("billing.plan_none")}
+          </div>
+        )}
+      </section>
+
+      {/* Invoices */}
+      <section>
+        <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("billing.invoices")}</h3>
+        {isLoading ? (
+          <div className="space-y-2">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-16" />
+            ))}
+          </div>
+        ) : invoices && invoices.length > 0 ? (
+          <div className="space-y-2">
+            {invoices.map((inv: any) => (
+              <div key={inv.id} className="bg-card border border-card-border rounded-2xl p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">{fmtCurrency(inv.totalCents)}</span>
+                      <StatusBadge status={inv.status} />
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      {t("billing.invoice_issued", { date: fmtDate(inv.issuedDate) })}
+                      {inv.dueDate && <> · {t("billing.invoice_due_on", { date: fmtDate(inv.dueDate) })}</>}
+                    </div>
+                  </div>
+                  {(inv.status === "due" || inv.status === "overdue") && (
+                    <button
+                      onClick={() => markPaid.mutate(inv.id)}
+                      disabled={markPaid.isPending}
+                      className="shrink-0 text-xs font-medium text-secondary hover:underline disabled:opacity-50"
+                    >
+                      {t("billing.mark_paid")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="bg-card border border-card-border rounded-2xl p-4 text-center text-sm text-muted-foreground">
+            {t("students.no_invoices")}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/* ── Documents tab ───────────────────────────────────────────────── */
+
+function docStatus(expirationDate: string | null): "valid" | "expiring_soon" | "expired" {
+  if (!expirationDate) return "valid";
+  const exp = new Date(expirationDate + "T00:00:00");
+  const daysUntil = Math.ceil((exp.getTime() - Date.now()) / 86_400_000);
+  if (daysUntil < 0) return "expired";
+  if (daysUntil <= 30) return "expiring_soon";
+  return "valid";
+}
+
+function DocsTab({ studentId }: { studentId: number }) {
+  const { t } = useI18n();
+
+  const { data: docs, isLoading } = useQuery({
+    queryKey: ["/api/students/documents", studentId],
+    queryFn: async () => {
+      const res = await fetch(`/api/students/${studentId}/documents`);
+      return res.json() as Promise<any[]>;
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-16" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!docs || docs.length === 0) {
+    return (
+      <div className="bg-card border border-card-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+        {t("students.no_documents")}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {docs.map((doc: any) => {
+        const status = docStatus(doc.expirationDate);
+        return (
+          <div key={doc.id} className="bg-card border border-card-border rounded-2xl p-4 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-medium text-foreground">{doc.documentType}</span>
+                <StatusBadge status={status} />
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">{doc.fileName}</div>
+              <div className="text-xs text-muted-foreground">
+                {t("docs.uploaded")}: {fmtDate(doc.uploadDate)}
+                {doc.expirationDate && <> · {t("docs.expires")}: {fmtDate(doc.expirationDate)}</>}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── Activity tab ────────────────────────────────────────────────── */
+
+function ActivityTab({ studentId }: { studentId: number }) {
+  const { t } = useI18n();
+
+  const { data: posts, isLoading } = useQuery({
+    queryKey: ["/api/students/activity", studentId],
+    queryFn: async () => {
+      const res = await fetch(`/api/students/${studentId}/activity`);
+      return res.json() as Promise<any[]>;
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {[...Array(3)].map((_, i) => (
+          <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-24" />
+        ))}
+      </div>
+    );
+  }
+
+  if (!posts || posts.length === 0) {
+    return (
+      <div className="bg-card border border-card-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+        {t("students.no_activity")}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {posts.map((post: any, i: number) => (
+        <div key={post.id} className="bg-card border border-card-border rounded-2xl p-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <Avatar firstName={post.staffName?.split(" ")[0] ?? "?"} lastName={post.staffName?.split(" ")[1] ?? ""} size="sm" colorIndex={i + 5} />
+            <div className="flex-1 min-w-0">
+              <div className="text-xs font-semibold text-foreground">{post.staffName}</div>
+              <div className="text-[11px] text-muted-foreground">{fmtTimestamp(post.createdAt)}</div>
+            </div>
+          </div>
+          {post.photoUrl && (
+            <img
+              src={post.photoUrl}
+              alt=""
+              className="w-full max-h-48 object-cover rounded-xl"
+              loading="lazy"
+            />
+          )}
+          <p className="text-sm text-foreground leading-relaxed">{post.content}</p>
+        </div>
+      ))}
     </div>
   );
 }
