@@ -133,7 +133,14 @@ router.get("/conversations", async (req, res): Promise<void> => {
   res.json(result);
 });
 
-/* ── Get or create conversation for a student (ONE per student) ─────── */
+/* ── Derive staff group from role ───────────────────────────────────── */
+const ADMIN_ROLES = new Set(["administrator", "super_admin"]);
+
+function staffGroupForRole(role: string): "admin" | "teacher" {
+  return ADMIN_ROLES.has(role) ? "admin" : "teacher";
+}
+
+/* ── Get or create conversation for a student (one per student per staff group) */
 router.post("/conversations", async (req, res): Promise<void> => {
   const { staffId, studentId, content } = req.body;
   if (!staffId || !studentId) {
@@ -141,11 +148,24 @@ router.post("/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // One shared conversation per student — find any existing one
+  // Determine which group (teacher | admin) this staff member belongs to
+  const [staffRow] = await db.select().from(staffTable).where(eq(staffTable.id, staffId));
+  if (!staffRow) {
+    res.status(404).json({ error: "Staff not found" });
+    return;
+  }
+  const staffGroup = staffGroupForRole(staffRow.role);
+
+  // Find existing conversation for this student + group
   const [existingConv] = await db
     .select()
     .from(conversationsTable)
-    .where(eq(conversationsTable.studentId, studentId))
+    .where(
+      and(
+        eq(conversationsTable.studentId, studentId),
+        eq(conversationsTable.staffGroup, staffGroup),
+      ),
+    )
     .orderBy(conversationsTable.id)
     .limit(1);
 
@@ -187,10 +207,10 @@ router.post("/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // No conversation exists yet — create one
+  // No conversation exists yet — create one for this student + staffGroup
   const [conv] = await db
     .insert(conversationsTable)
-    .values({ studentId })
+    .values({ studentId, staffGroup })
     .returning();
 
   // Add the initiating staff member

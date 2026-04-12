@@ -22,11 +22,14 @@ export const announcementsTable = pgTable("announcements", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-// ── Group conversations (teacher ↔ all parents of a student) ────────
+// ── Group conversations (staff group ↔ all parents of a student) ─────
+// staffGroup: 'teacher' = teacher/elevated_teacher thread
+//             'admin'   = administrator/super_admin thread
 
 export const conversationsTable = pgTable("conversations", {
   id: serial("id").primaryKey(),
   studentId: integer("student_id").notNull(),
+  staffGroup: text("staff_group").notNull().default("teacher"), // 'teacher' | 'admin'
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
 });
