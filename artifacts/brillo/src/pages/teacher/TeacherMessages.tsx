@@ -1,18 +1,13 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fmtTimestamp } from "@/lib/fmt";
-import { Avatar } from "@/components/Avatar";
-import { Send, PenSquare, Users, ShieldCheck, GraduationCap } from "lucide-react";
-import { EmptyState } from "@/components/EmptyState";
-import { BottomSheet } from "@/components/BottomSheet";
-import { FAB } from "@/components/FAB";
+import { Send, ShieldCheck, GraduationCap } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
 
 /* ── Staff config ─────────────────────────────────────────────────── */
 const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
-const CLASSROOM_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
 
 // The one lead teacher in the demo school (Priya Sharma)
 const LEAD_TEACHER_ID = 3;
@@ -43,24 +38,15 @@ type ConvMessage = {
   sentAt: string;
 };
 
-type ClassroomStudent = {
-  studentId: number;
-  studentFirstName: string;
-  studentLastName: string;
-  parents: { id: number; firstName: string; lastName: string; relationship: string | null }[];
-};
-
 /* ── Main page ────────────────────────────────────────────────────── */
 
 export default function TeacherMessages() {
   const { t } = useI18n();
   const { role } = useRole();
   const staffId = STAFF_IDS[role] ?? 3;
-  const classroomId = CLASSROOM_IDS[role] ?? 3;
   const isElevatedTeacher = role === "elevated_teacher";
 
   const [activeConv, setActiveConv] = useState<ConversationSummary | null>(null);
-  const [composing, setComposing] = useState(false);
   const qc = useQueryClient();
 
   const { data: conversations = [], isLoading } = useQuery({
@@ -72,16 +58,13 @@ export default function TeacherMessages() {
     refetchInterval: 10000,
   });
 
-  // Split into colleague threads vs family threads
-  const { staffDirectConv, staffAdminConv, familyConvs } = useMemo(() => {
+  const { staffDirectConv, staffAdminConv } = useMemo(() => {
     const staffDirectConv = conversations.find((c) => c.staffGroup === "staff_direct") ?? null;
     const staffAdminConv = conversations.find((c) => c.staffGroup === "staff_admin") ?? null;
-    const familyConvs = conversations.filter((c) => c.staffGroup === "teacher" || c.staffGroup === "admin");
-    return { staffDirectConv, staffAdminConv, familyConvs };
+    return { staffDirectConv, staffAdminConv };
   }, [conversations]);
 
   function openConversation(conv: ConversationSummary) {
-    setComposing(false);
     setActiveConv(conv);
   }
 
@@ -125,27 +108,6 @@ export default function TeacherMessages() {
     onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
   });
 
-  // Create student thread (existing FAB behaviour)
-  const createStudentConv = useMutation({
-    mutationFn: async ({ studentId }: { studentId: number }) => {
-      const res = await fetch("/api/conversations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ staffId, studentId }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json() as Promise<{ id: number; existing: boolean }>;
-    },
-    onSuccess: async (data) => {
-      setComposing(false);
-      await qc.invalidateQueries({ queryKey: ["/api/conversations", staffId, "staff"] });
-      const fresh = await fetch(`/api/conversations?userId=${staffId}&userType=staff`).then((r) => r.json()) as ConversationSummary[];
-      const conv = fresh.find((c) => c.id === data.id);
-      if (conv) setActiveConv(conv);
-    },
-    onError: () => toast({ title: t("messages.toast_failed"), variant: "destructive" }),
-  });
-
   if (activeConv) {
     return (
       <ConversationView
@@ -171,137 +133,59 @@ export default function TeacherMessages() {
 
         {isLoading ? (
           <div className="space-y-3">
-            {[...Array(4)].map((_, i) => (
+            {[...Array(2)].map((_, i) => (
               <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-16" />
             ))}
           </div>
         ) : (
-          <div className="space-y-4">
-            {/* ── Colleagues section ─────────────────────────────────── */}
-            <section>
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
-                {t("messages.section_colleagues")}
-              </p>
-              <div className="space-y-2">
-                {/* Lead Teacher thread — only shown for regular teachers */}
-                {!isElevatedTeacher && (
-                  staffDirectConv ? (
-                    <ColleagueDirectCard
-                      conv={staffDirectConv}
-                      myId={staffId}
-                      leadTeacherName={LEAD_TEACHER_NAME}
-                      onClick={() => openConversation(staffDirectConv)}
-                    />
-                  ) : (
-                    <InitiateColleagueCard
-                      label={t("messages.lead_teacher_thread")}
-                      sublabel={LEAD_TEACHER_NAME}
-                      hint={t("messages.start_lead_teacher_thread")}
-                      icon="teacher"
-                      isPending={openLeadTeacherThread.isPending}
-                      onClick={() => openLeadTeacherThread.mutate()}
-                    />
-                  )
-                )}
-
-                {/* Admin group thread */}
-                {staffAdminConv ? (
-                  <ColleagueAdminCard
-                    conv={staffAdminConv}
-                    onClick={() => openConversation(staffAdminConv)}
-                  />
-                ) : (
-                  <InitiateColleagueCard
-                    label={t("messages.administration")}
-                    sublabel={t("messages.role_admin")}
-                    hint={t("messages.start_staff_admin_thread")}
-                    icon="admin"
-                    isPending={openAdminThread.isPending}
-                    onClick={() => !anyPending && openAdminThread.mutate()}
-                  />
-                )}
-              </div>
-            </section>
-
-            {/* ── Family threads section ─────────────────────────────── */}
-            <section>
-              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
-                {t("messages.section_families")}
-              </p>
-              {familyConvs.length > 0 ? (
-                <div className="space-y-2">
-                  {familyConvs.map((conv, i) => {
-                    const parents = conv.participants.filter((p) => p.type === "parent");
-                    const parentNames = parents.map((p) => p.name).join(", ");
-                    return (
-                      <button
-                        key={conv.id}
-                        onClick={() => openConversation(conv)}
-                        className="w-full bg-card border border-card-border rounded-2xl p-4 shadow-xs text-left hover:bg-accent transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <Avatar
-                            firstName={(conv.studentName ?? "?").split(" ")[0]}
-                            lastName={(conv.studentName ?? "?").split(" ")[1] ?? "?"}
-                            colorIndex={i + 10}
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-sm text-foreground">{conv.studentName}</span>
-                                <Users className="w-3 h-3 text-muted-foreground" />
-                              </div>
-                              <span className="text-xs text-muted-foreground">{fmtTimestamp(conv.lastMessageAt)}</span>
-                            </div>
-                            {parentNames && (
-                              <div className="text-[11px] text-muted-foreground truncate">{parentNames}</div>
-                            )}
-                            <p className="text-sm text-muted-foreground truncate mt-0.5">
-                              {conv.lastMessage ?? t("messages.start_conversation")}
-                            </p>
-                          </div>
-                          {conv.unreadCount > 0 && (
-                            <span className="bg-primary text-primary-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-semibold shrink-0">
-                              {conv.unreadCount > 9 ? "9+" : conv.unreadCount}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+          <div className="space-y-2">
+            {/* Lead Teacher thread — only shown for regular teachers */}
+            {!isElevatedTeacher && (
+              staffDirectConv ? (
+                <ColleagueDirectCard
+                  conv={staffDirectConv}
+                  leadTeacherName={LEAD_TEACHER_NAME}
+                  onClick={() => openConversation(staffDirectConv)}
+                />
               ) : (
-                <p className="text-sm text-muted-foreground px-1">{t("messages.no_family_threads")}</p>
-              )}
-            </section>
+                <InitiateColleagueCard
+                  label={t("messages.lead_teacher_thread")}
+                  sublabel={LEAD_TEACHER_NAME}
+                  hint={t("messages.start_lead_teacher_thread")}
+                  icon="teacher"
+                  isPending={openLeadTeacherThread.isPending}
+                  onClick={() => !anyPending && openLeadTeacherThread.mutate()}
+                />
+              )
+            )}
+
+            {/* Admin group thread */}
+            {staffAdminConv ? (
+              <ColleagueAdminCard
+                conv={staffAdminConv}
+                onClick={() => openConversation(staffAdminConv)}
+              />
+            ) : (
+              <InitiateColleagueCard
+                label={t("messages.administration")}
+                sublabel={t("messages.role_admin")}
+                hint={t("messages.start_staff_admin_thread")}
+                icon="admin"
+                isPending={openAdminThread.isPending}
+                onClick={() => !anyPending && openAdminThread.mutate()}
+              />
+            )}
           </div>
         )}
       </div>
-
-      {/* Compose sheet — student picker */}
-      <BottomSheet open={composing} onOpenChange={setComposing} title={t("messages.select_student")}>
-        <StudentPickerSheet
-          classroomId={classroomId}
-          existingStudentIds={new Set(familyConvs.map((c) => c.studentId).filter(Boolean) as number[])}
-          onSelect={(studentId) => createStudentConv.mutate({ studentId })}
-          isPending={createStudentConv.isPending}
-        />
-      </BottomSheet>
-
-      <FAB
-        onClick={() => setComposing(true)}
-        icon={<PenSquare className="w-5 h-5" />}
-        label={t("messages.compose_btn")}
-      />
     </div>
   );
 }
 
 /* ── Colleague: existing direct (1-to-1) card ──────────────────────── */
 
-function ColleagueDirectCard({ conv, myId, leadTeacherName, onClick }: {
+function ColleagueDirectCard({ conv, leadTeacherName, onClick }: {
   conv: ConversationSummary;
-  myId: number;
   leadTeacherName: string;
   onClick: () => void;
 }) {
@@ -346,7 +230,6 @@ function ColleagueAdminCard({ conv, onClick }: {
   onClick: () => void;
 }) {
   const { t } = useI18n();
-  const adminMembers = conv.participants.filter((p) => p.type === "staff" && p.id !== conv.participants.find(() => true)?.id);
   return (
     <button
       onClick={onClick}
@@ -426,76 +309,6 @@ function InitiateColleagueCard({ label, sublabel, hint, icon, isPending, onClick
   );
 }
 
-/* ── Student picker for compose FAB ────────────────────────────────── */
-
-function StudentPickerSheet({ classroomId, existingStudentIds, onSelect, isPending }: {
-  classroomId: number;
-  existingStudentIds: Set<number>;
-  onSelect: (studentId: number) => void;
-  isPending: boolean;
-}) {
-  const { t } = useI18n();
-
-  const { data: contacts, isLoading } = useQuery({
-    queryKey: ["/api/classroom/contacts", classroomId],
-    queryFn: async () => {
-      const res = await fetch(`/api/classroom/${classroomId}/contacts`);
-      return res.json() as Promise<ClassroomStudent[]>;
-    },
-  });
-
-  if (isLoading) {
-    return (
-      <div className="space-y-3 py-2">
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="bg-muted rounded-2xl h-14 animate-pulse" />
-        ))}
-      </div>
-    );
-  }
-
-  if (!contacts || contacts.length === 0) {
-    return <p className="text-sm text-muted-foreground text-center py-4">{t("messages.no_contacts")}</p>;
-  }
-
-  return (
-    <div className="space-y-2 max-h-80 overflow-y-auto">
-      {contacts.map((student, i) => {
-        const hasConv = existingStudentIds.has(student.studentId);
-        const parentNames = student.parents.map((p) => `${p.firstName} ${p.lastName}`).join(", ");
-        return (
-          <button
-            key={student.studentId}
-            onClick={() => !isPending && onSelect(student.studentId)}
-            disabled={isPending}
-            className="w-full flex items-center gap-3 bg-card border border-card-border rounded-xl px-3 py-3 hover:bg-accent transition-colors text-left disabled:opacity-60"
-          >
-            <Avatar
-              firstName={student.studentFirstName}
-              lastName={student.studentLastName}
-              size="sm"
-              colorIndex={student.studentId}
-            />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold text-foreground">
-                {student.studentFirstName} {student.studentLastName}
-              </div>
-              {parentNames && (
-                <div className="text-[11px] text-muted-foreground truncate">{parentNames}</div>
-              )}
-            </div>
-            {hasConv && (
-              <span className="text-[10px] font-semibold text-secondary bg-secondary/15 px-2 py-0.5 rounded-full shrink-0">
-                {t("messages.existing")}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ── Shared conversation view ──────────────────────────────────────── */
 
 function ConversationView({ conversation, senderId, senderType, onBack }: {
@@ -510,22 +323,17 @@ function ConversationView({ conversation, senderId, senderType, onBack }: {
 
   const isStaffDirect = conversation.staffGroup === "staff_direct";
   const isStaffAdmin = conversation.staffGroup === "staff_admin";
-  const isStudentThread = !isStaffDirect && !isStaffAdmin;
 
   const otherStaff = conversation.participants.filter((p) => p.type === "staff" && p.id !== senderId);
-  const parents = conversation.participants.filter((p) => p.type === "parent");
 
   let headerTitle = "";
   let headerSub = "";
   if (isStaffDirect) {
     headerTitle = otherStaff[0]?.name ?? LEAD_TEACHER_NAME;
     headerSub = t("messages.role_lead_teacher");
-  } else if (isStaffAdmin) {
+  } else {
     headerTitle = t("messages.administration");
     headerSub = otherStaff.map((s) => s.name.split(" ")[0]).join(", ");
-  } else {
-    headerTitle = `${t("messages.about")} ${conversation.studentName}`;
-    headerSub = parents.map((p) => p.name).join(", ");
   }
 
   const { data: messages } = useQuery({
