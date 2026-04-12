@@ -133,7 +133,7 @@ router.get("/conversations", async (req, res): Promise<void> => {
   res.json(result);
 });
 
-/* ── Get or create conversation for a student ───────────────────────── */
+/* ── Get or create conversation for a student (ONE per student) ─────── */
 router.post("/conversations", async (req, res): Promise<void> => {
   const { staffId, studentId, content } = req.body;
   if (!staffId || !studentId) {
@@ -141,62 +141,66 @@ router.post("/conversations", async (req, res): Promise<void> => {
     return;
   }
 
-  // Check if conversation already exists for this student (with this staff as participant)
-  const existingParticipant = await db
-    .select({ conversationId: conversationParticipantsTable.conversationId })
-    .from(conversationParticipantsTable)
-    .where(
-      and(
-        eq(conversationParticipantsTable.participantId, staffId),
-        eq(conversationParticipantsTable.participantType, "staff"),
-      ),
-    );
+  // One shared conversation per student — find any existing one
+  const [existingConv] = await db
+    .select()
+    .from(conversationsTable)
+    .where(eq(conversationsTable.studentId, studentId))
+    .orderBy(conversationsTable.id)
+    .limit(1);
 
-  if (existingParticipant.length > 0) {
-    const existingConvIds = existingParticipant.map((r) => r.conversationId);
-    const existingConvs = await db
+  if (existingConv) {
+    // Ensure this staff member is a participant (idempotent join)
+    const [alreadyIn] = await db
       .select()
-      .from(conversationsTable)
+      .from(conversationParticipantsTable)
       .where(
         and(
-          inArray(conversationsTable.id, existingConvIds),
-          eq(conversationsTable.studentId, studentId),
+          eq(conversationParticipantsTable.conversationId, existingConv.id),
+          eq(conversationParticipantsTable.participantId, staffId),
+          eq(conversationParticipantsTable.participantType, "staff"),
         ),
       );
-    if (existingConvs.length > 0) {
-      const conv = existingConvs[0];
-      // Send initial message if content provided
-      if (content) {
-        await db.insert(conversationMessagesTable).values({
-          conversationId: conv.id,
-          senderId: staffId,
-          senderType: "staff",
-          content,
-        });
-        await db
-          .update(conversationsTable)
-          .set({ lastMessageAt: new Date() })
-          .where(eq(conversationsTable.id, conv.id));
-      }
-      res.status(200).json({ id: conv.id, existing: true });
-      return;
+
+    if (!alreadyIn) {
+      await db.insert(conversationParticipantsTable).values({
+        conversationId: existingConv.id,
+        participantId: staffId,
+        participantType: "staff",
+      });
     }
+
+    if (content) {
+      await db.insert(conversationMessagesTable).values({
+        conversationId: existingConv.id,
+        senderId: staffId,
+        senderType: "staff",
+        content,
+      });
+      await db
+        .update(conversationsTable)
+        .set({ lastMessageAt: new Date() })
+        .where(eq(conversationsTable.id, existingConv.id));
+    }
+
+    res.status(200).json({ id: existingConv.id, existing: true });
+    return;
   }
 
-  // Create new conversation
+  // No conversation exists yet — create one
   const [conv] = await db
     .insert(conversationsTable)
     .values({ studentId })
     .returning();
 
-  // Add staff as participant
+  // Add the initiating staff member
   await db.insert(conversationParticipantsTable).values({
     conversationId: conv.id,
     participantId: staffId,
     participantType: "staff",
   });
 
-  // Add all parents of the student as participants
+  // Add ALL parents of the student
   const parentLinks = await db
     .select({ parentId: studentParentsTable.parentId })
     .from(studentParentsTable)
@@ -212,7 +216,6 @@ router.post("/conversations", async (req, res): Promise<void> => {
     );
   }
 
-  // Send initial message if provided
   if (content) {
     await db.insert(conversationMessagesTable).values({
       conversationId: conv.id,
