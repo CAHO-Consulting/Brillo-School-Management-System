@@ -1,10 +1,10 @@
-import { pgTable, serial, text, integer, boolean, date } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, boolean, date, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const studentsTable = pgTable("students", {
   id: serial("id").primaryKey(),
-  tenantId: integer("tenant_id").notNull().default(1),
+  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
   schoolId: integer("school_id").notNull(),
   classroomId: integer("classroom_id").notNull(),
   firstName: text("first_name").notNull(),

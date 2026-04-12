@@ -1,10 +1,10 @@
-import { pgTable, serial, text, boolean, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, boolean, integer, timestamp, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const parentsTable = pgTable("parents", {
   id: serial("id").primaryKey(),
-  tenantId: integer("tenant_id").notNull().default(1),
+  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
@@ -17,7 +17,7 @@ export const parentsTable = pgTable("parents", {
 
 export const studentParentsTable = pgTable("student_parents", {
   id: serial("id").primaryKey(),
-  tenantId: integer("tenant_id").notNull().default(1),
+  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
   studentId: integer("student_id").notNull(),
   parentId: integer("parent_id").notNull(),
   relationship: text("relationship").notNull(),
@@ -25,7 +25,7 @@ export const studentParentsTable = pgTable("student_parents", {
 
 export const authorizedPickupsTable = pgTable("authorized_pickups", {
   id: serial("id").primaryKey(),
-  tenantId: integer("tenant_id").notNull().default(1),
+  tenantId: varchar("tenant_id", { length: 36 }).notNull().default("c2dda4e1-3e2e-4e61-af02-b8fe272f0b29"),
   studentId: integer("student_id").notNull(),
   name: text("name").notNull(),
   relationship: text("relationship").notNull(),
