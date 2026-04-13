@@ -115,6 +115,7 @@ router.get("/students/:id", async (req, res): Promise<void> => {
   const pickups = await db.select().from(authorizedPickupsTable).where(eq(authorizedPickupsTable.studentId, id));
 
   const [planLink] = await db.select({
+    sbp: studentBillingPlansTable,
     plan: billingPlansTable,
   })
     .from(studentBillingPlansTable)
@@ -148,12 +149,47 @@ router.get("/students/:id", async (req, res): Promise<void> => {
       notificationEmail: parent.notificationEmail,
     })),
     authorizedPickups: pickups.map(p => ({ id: p.id, name: p.name, relationship: p.relationship, idFileName: p.idFileName ?? null })),
-    billingPlan: planLink?.plan ? {
-      id: planLink.plan.id,
-      name: planLink.plan.name,
-      rateCents: planLink.plan.rateCents,
-      cycle: planLink.plan.cycle,
+    billingPlan: planLink ? {
+      id: planLink.sbp.billingPlanId,
+      name: planLink.sbp.snapshotName ?? planLink.plan.name,
+      rateCents: planLink.sbp.snapshotRateCents ?? planLink.plan.rateCents,
+      cycle: planLink.sbp.snapshotCycle ?? planLink.plan.cycle,
     } : null,
+  });
+});
+
+// Assign (or reassign) a billing plan to a student — snapshots the template at this moment
+router.post("/students/:id/billing-plan", async (req, res): Promise<void> => {
+  const studentId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { billingPlanId } = req.body;
+  if (!billingPlanId || isNaN(Number(billingPlanId))) {
+    res.status(400).json({ error: "billingPlanId is required" }); return;
+  }
+
+  const [template] = await db.select().from(billingPlansTable).where(eq(billingPlansTable.id, Number(billingPlanId)));
+  if (!template) { res.status(404).json({ error: "Billing plan not found" }); return; }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  const [assignment] = await db.insert(studentBillingPlansTable).values({
+    studentId,
+    billingPlanId: template.id,
+    assignedDate: todayStr,
+    snapshotName: template.name,
+    snapshotRateCents: template.rateCents,
+    snapshotCycle: template.cycle,
+  }).returning();
+
+  res.status(201).json({
+    id: assignment.id,
+    studentId: assignment.studentId,
+    billingPlanId: assignment.billingPlanId,
+    assignedDate: assignment.assignedDate,
+    name: assignment.snapshotName,
+    rateCents: assignment.snapshotRateCents,
+    cycle: assignment.snapshotCycle,
   });
 });
 

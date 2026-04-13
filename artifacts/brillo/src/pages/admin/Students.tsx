@@ -871,6 +871,7 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
   const [showGenerate, setShowGenerate] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<any | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("due");
+  const [showChangePlan, setShowChangePlan] = useState(false);
 
   const { data: invoices, isLoading } = useQuery({
     queryKey: ["/api/students/invoices", studentId],
@@ -909,7 +910,15 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
     <div className="space-y-4">
       {/* Billing plan card */}
       <section>
-        <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("students.billing_plan")}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("students.billing_plan")}</h3>
+          <button
+            onClick={() => setShowChangePlan(true)}
+            className="flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 transition-colors px-2.5 py-1.5 rounded-xl"
+          >
+            {billingPlan ? t("billing.change_plan") : t("billing.assign_plan")}
+          </button>
+        </div>
         {billingPlan ? (
           <div className="bg-card border border-card-border rounded-2xl p-4">
             <div className="font-semibold text-sm text-foreground">{billingPlan.name}</div>
@@ -918,6 +927,8 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
               {billingPlan.cycle === "monthly" ? t("billing.plan_cycle_monthly")
                 : billingPlan.cycle === "weekly" ? t("billing.plan_cycle_weekly")
                 : t("billing.plan_cycle_annually")}
+              <span className="mx-1.5">·</span>
+              <span className="text-primary/70">{t("billing.plan_template_note")}</span>
             </div>
           </div>
         ) : (
@@ -1047,6 +1058,128 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
           onSaved={() => { refreshInvoices(); setEditingInvoice(null); }}
         />
       )}
+      {showChangePlan && (
+        <ChangePlanSheet
+          studentId={studentId}
+          onClose={() => setShowChangePlan(false)}
+          onAssigned={() => {
+            qc.invalidateQueries({ queryKey: ["/api/students/detail", studentId] });
+            setShowChangePlan(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── Change / assign billing plan sheet ─────────────────────────── */
+
+function ChangePlanSheet({ studentId, onClose, onAssigned }: {
+  studentId: number; onClose: () => void; onAssigned: () => void;
+}) {
+  const { t } = useI18n();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const { data: plans, isLoading } = useQuery({
+    queryKey: ["/api/billing-plans"],
+    queryFn: async () => (await fetch("/api/billing-plans")).json() as Promise<any[]>,
+  });
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+
+  async function handleAssign() {
+    if (!selectedId) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/students/${studentId}/billing-plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ billingPlanId: selectedId }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: t("billing.toast_plan_assigned") });
+      onAssigned();
+    } catch {
+      toast({ title: t("billing.toast_plan_assign_failed"), variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-background rounded-t-3xl shadow-2xl max-h-[80dvh] flex flex-col overflow-hidden">
+        <div className="px-5 pt-4 pb-3 border-b border-border shrink-0">
+          <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
+              {t("billing.change_plan_title")}
+            </h2>
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent transition-colors text-muted-foreground">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto flex-1 px-5 py-4">
+          {isLoading ? (
+            <div className="space-y-2">
+              {[...Array(4)].map((_, i) => <div key={i} className="bg-card border border-card-border rounded-2xl h-16 animate-pulse" />)}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {(plans ?? []).map((plan: any) => {
+                const cycle = plan.cycle as string;
+                const colorCls = INV_CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
+                const isSelected = selectedId === plan.id;
+                return (
+                  <button
+                    key={plan.id}
+                    onClick={() => setSelectedId(plan.id)}
+                    className={[
+                      "w-full text-left rounded-2xl p-4 border transition-colors",
+                      isSelected
+                        ? "bg-primary/10 border-primary"
+                        : "bg-card border-card-border hover:bg-accent",
+                    ].join(" ")}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-semibold text-foreground">{plan.name}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {fmtCurrency(plan.rateCents)}
+                          <span className="ml-1">{t(`billing.cycle.${cycle}` as any)}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${colorCls}`}>
+                          {t(`billing.cycle.${cycle}` as any)}
+                        </span>
+                        {isSelected && <Check className="w-4 h-4 text-primary" />}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <button
+            onClick={handleAssign}
+            disabled={!selectedId || saving}
+            className="mt-4 w-full py-3 rounded-2xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-50 transition-colors"
+          >
+            {saving ? t("common.loading") : t("billing.assign_plan")}
+          </button>
+          <div className="pb-safe h-4" />
+        </div>
+      </div>
     </div>
   );
 }

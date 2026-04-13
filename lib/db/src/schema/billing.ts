@@ -28,6 +28,10 @@ export const studentBillingPlansTable = pgTable("student_billing_plans", {
   billingPlanId: integer("billing_plan_id").notNull(),
   assignedDate: date("assigned_date").notNull(),
   endDate: date("end_date"),
+  // Snapshot of template values at assignment time — decoupled from the template
+  snapshotName: text("snapshot_name"),
+  snapshotRateCents: integer("snapshot_rate_cents"),
+  snapshotCycle: text("snapshot_cycle"),
 });
 
 export const invoicesTable = pgTable("invoices", {

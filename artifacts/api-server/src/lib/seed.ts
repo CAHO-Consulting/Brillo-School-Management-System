@@ -300,18 +300,21 @@ export async function seedDatabase() {
     schoolId: school.id, name: "Supply Fee", amountCents: 7500, feeType: "recurring", recurrenceCycle: "annually"
   }).returning();
 
-  // Assign billing plans to students
+  // Assign billing plans to students — snapshot name/rate/cycle at assignment time
   const todayStr = today.toISOString().slice(0, 10);
+  const snap = (plan: typeof fullTime) => ({
+    snapshotName: plan.name, snapshotRateCents: plan.rateCents, snapshotCycle: plan.cycle,
+  });
   await db.insert(studentBillingPlansTable).values([
-    { studentId: luna.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(5) },
-    { studentId: mia.id, billingPlanId: partTime.id, assignedDate: monthsAgo(14) },
-    { studentId: mateo.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(10) },
-    { studentId: sofia.id, billingPlanId: partTime.id, assignedDate: monthsAgo(8) },
-    { studentId: oliver.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(12) },
-    { studentId: daria.id, billingPlanId: fullTime.id, assignedDate: yearsAgo(1) },
-    { studentId: finn.id, billingPlanId: threeDay.id, assignedDate: yearsAgo(2) },
-    { studentId: amara.id, billingPlanId: partTime.id, assignedDate: yearsAgo(3) },
-    { studentId: noah.id, billingPlanId: fullTime.id, assignedDate: yearsAgo(4) },
+    { studentId: luna.id,  billingPlanId: fullTime.id, assignedDate: monthsAgo(5),  ...snap(fullTime) },
+    { studentId: mia.id,   billingPlanId: partTime.id, assignedDate: monthsAgo(14), ...snap(partTime) },
+    { studentId: mateo.id, billingPlanId: fullTime.id, assignedDate: monthsAgo(10), ...snap(fullTime) },
+    { studentId: sofia.id, billingPlanId: partTime.id, assignedDate: monthsAgo(8),  ...snap(partTime) },
+    { studentId: oliver.id,billingPlanId: fullTime.id, assignedDate: monthsAgo(12), ...snap(fullTime) },
+    { studentId: daria.id, billingPlanId: fullTime.id, assignedDate: yearsAgo(1),   ...snap(fullTime) },
+    { studentId: finn.id,  billingPlanId: threeDay.id, assignedDate: yearsAgo(2),   ...snap(threeDay) },
+    { studentId: amara.id, billingPlanId: partTime.id, assignedDate: yearsAgo(3),   ...snap(partTime) },
+    { studentId: noah.id,  billingPlanId: fullTime.id, assignedDate: yearsAgo(4),   ...snap(fullTime) },
   ]);
 
   // Generate invoices (mix of statuses)

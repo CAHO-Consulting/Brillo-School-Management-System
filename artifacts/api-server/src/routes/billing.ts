@@ -236,8 +236,8 @@ router.get("/parents/:parentId/billing-summary", async (req, res): Promise<void>
     const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, studentId));
     if (!student) return null;
 
-    // Latest assigned billing plan
-    const [planLink] = await db.select({ plan: billingPlansTable })
+    // Latest assigned billing plan — use snapshotted values (decoupled from template)
+    const [planLink] = await db.select({ sbp: studentBillingPlansTable, plan: billingPlansTable })
       .from(studentBillingPlansTable)
       .innerJoin(billingPlansTable, eq(studentBillingPlansTable.billingPlanId, billingPlansTable.id))
       .where(eq(studentBillingPlansTable.studentId, studentId))
@@ -258,11 +258,11 @@ router.get("/parents/:parentId/billing-summary", async (req, res): Promise<void>
     return {
       studentId: student.id,
       studentName: `${student.firstName} ${student.lastName}`,
-      plan: planLink?.plan ? {
-        id: planLink.plan.id,
-        name: planLink.plan.name,
-        rateCents: planLink.plan.rateCents,
-        cycle: planLink.plan.cycle,
+      plan: planLink ? {
+        id: planLink.sbp.billingPlanId,
+        name: planLink.sbp.snapshotName ?? planLink.plan.name,
+        rateCents: planLink.sbp.snapshotRateCents ?? planLink.plan.rateCents,
+        cycle: planLink.sbp.snapshotCycle ?? planLink.plan.cycle,
       } : null,
       nextDueDate: nextInvoice?.dueDate ?? null,
       nextDueCents: nextInvoice?.totalCents ?? null,
