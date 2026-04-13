@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "@/hooks/use-toast";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
-import { Plus, X, Check } from "lucide-react";
+import { Plus, X, Check, Pencil } from "lucide-react";
 
 /* ── Cycle metadata ────────────────────────────────────────────── */
 
@@ -186,6 +186,10 @@ function InvoicesTab() {
 function PlansTab() {
   const { t } = useI18n();
   const [showForm, setShowForm] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<any | null>(null);
+
+  const sheetKey = editingPlan ? `edit-${editingPlan.id}` : showForm ? "new" : null;
+  const sheetOpen = !!(editingPlan || showForm);
 
   const { data: plans, isLoading } = useQuery({
     queryKey: ["/api/billing-plans"],
@@ -211,7 +215,7 @@ function PlansTab() {
         ) : plans && plans.length > 0 ? (
           <div className="space-y-3">
             {plans.map((plan: any) => (
-              <PlanCard key={plan.id} plan={plan} cycleLabel={cycleLabel} />
+              <PlanCard key={plan.id} plan={plan} cycleLabel={cycleLabel} onEdit={() => setEditingPlan(plan)} />
             ))}
           </div>
         ) : (
@@ -233,8 +237,12 @@ function PlansTab() {
         <Plus className="w-6 h-6" />
       </button>
 
-      {showForm && (
-        <NewBillingPlanSheet onClose={() => setShowForm(false)} />
+      {sheetOpen && (
+        <BillingPlanSheet
+          key={sheetKey!}
+          plan={editingPlan ?? undefined}
+          onClose={() => { setShowForm(false); setEditingPlan(null); }}
+        />
       )}
     </div>
   );
@@ -242,7 +250,7 @@ function PlansTab() {
 
 /* ── Plan card ─────────────────────────────────────────────────── */
 
-function PlanCard({ plan, cycleLabel }: { plan: any; cycleLabel: (c: string) => string }) {
+function PlanCard({ plan, cycleLabel, onEdit }: { plan: any; cycleLabel: (c: string) => string; onEdit: () => void }) {
   const { t } = useI18n();
   const cycle = plan.cycle as Cycle;
   const colorCls = CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
@@ -259,9 +267,18 @@ function PlanCard({ plan, cycleLabel }: { plan: any; cycleLabel: (c: string) => 
             </span>
           </div>
         </div>
-        <span className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>
-          {cycleLabel(plan.cycle)}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>
+            {cycleLabel(plan.cycle)}
+          </span>
+          <button
+            onClick={onEdit}
+            title={t("billing.edit_plan")}
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground transition-colors"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -282,13 +299,14 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   );
 }
 
-function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
+function BillingPlanSheet({ plan, onClose }: { plan?: any; onClose: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const isEdit = !!plan;
 
-  const [name, setName] = useState("");
-  const [rateDollars, setRateDollars] = useState("");
-  const [cycle, setCycle] = useState<Cycle>("monthly");
+  const [name, setName] = useState(plan?.name ?? "");
+  const [rateDollars, setRateDollars] = useState(plan ? String(plan.rateCents / 100) : "");
+  const [cycle, setCycle] = useState<Cycle>((plan?.cycle as Cycle) ?? "monthly");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -299,8 +317,10 @@ function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
 
   const mutation = useMutation({
     mutationFn: async (body: { name: string; rateCents: number; cycle: string }) => {
-      const res = await fetch("/api/billing-plans", {
-        method: "POST",
+      const url  = isEdit ? `/api/billing-plans/${plan.id}` : "/api/billing-plans";
+      const method = isEdit ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
@@ -309,10 +329,13 @@ function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["/api/billing-plans"] });
-      toast({ title: t("billing.toast_plan_added") });
+      toast({ title: isEdit ? t("billing.toast_plan_updated") : t("billing.toast_plan_added") });
       onClose();
     },
-    onError: () => toast({ title: t("billing.toast_plan_failed"), variant: "destructive" }),
+    onError: () => toast({
+      title: isEdit ? t("billing.toast_plan_update_failed") : t("billing.toast_plan_failed"),
+      variant: "destructive",
+    }),
   });
 
   function validate() {
@@ -346,7 +369,7 @@ function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
           <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
-              {t("billing.new_plan")}
+              {isEdit ? t("billing.edit_plan") : t("billing.new_plan")}
             </h2>
             <button
               onClick={onClose}
@@ -365,6 +388,7 @@ function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Full-Time Monthly"
+              autoComplete="off"
               className={INPUT_CLS}
             />
           </Field>
@@ -380,6 +404,7 @@ function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
                 value={rateDollars}
                 onChange={(e) => setRateDollars(e.target.value)}
                 placeholder="1800.00"
+                autoComplete="off"
                 className={`${INPUT_CLS} pl-7`}
               />
             </div>
@@ -428,7 +453,9 @@ function NewBillingPlanSheet({ onClose }: { onClose: () => void }) {
             disabled={mutation.isPending}
             className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-60 transition-colors"
           >
-            {mutation.isPending ? t("common.loading") : t("billing.add_plan")}
+            {mutation.isPending
+              ? t("common.loading")
+              : isEdit ? t("billing.save_changes") : t("billing.add_plan")}
           </button>
 
           <div className="pb-safe h-4" />

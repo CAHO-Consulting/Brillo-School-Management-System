@@ -46,6 +46,22 @@ router.post("/billing-plans", async (req, res): Promise<void> => {
   res.status(201).json({ id: plan.id, name: plan.name, rateCents: plan.rateCents, cycle: plan.cycle });
 });
 
+router.patch("/billing-plans/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const parsed = CreateBillingPlanBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [plan] = await db.update(billingPlansTable)
+    .set({ name: parsed.data.name, rateCents: parsed.data.rateCents, cycle: parsed.data.cycle })
+    .where(eq(billingPlansTable.id, id))
+    .returning();
+
+  if (!plan) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({ id: plan.id, name: plan.name, rateCents: plan.rateCents, cycle: plan.cycle });
+});
+
 router.get("/fee-plans", async (_req, res): Promise<void> => {
   const plans = await db.select().from(feePlansTable);
   res.json(plans.map(p => ({
