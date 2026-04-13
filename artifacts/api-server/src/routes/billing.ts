@@ -257,15 +257,51 @@ router.get("/parents/:parentId/billing-summary", async (req, res): Promise<void>
   res.json(results.filter(Boolean));
 });
 
+const PatchInvoiceBody = z.object({
+  status:               z.string().optional(),
+  dueDate:              z.string().optional(),
+  additionalLineItems:  z.array(AdditionalLineItemSchema).optional(),
+});
+
 router.patch("/invoices/:id", async (req, res): Promise<void> => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const parsed = UpdateInvoiceBody.safeParse(req.body);
+  const parsed = PatchInvoiceBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  // Build the column update object
+  const updateFields: Record<string, any> = {};
+  if (parsed.data.status   != null) updateFields.status  = parsed.data.status;
+  if (parsed.data.dueDate  != null) updateFields.dueDate = parsed.data.dueDate;
+
+  // If line items are being replaced, recalculate total
+  if (parsed.data.additionalLineItems !== undefined) {
+    // Find the tuition line to keep its amount
+    const existingLines = await db.select().from(invoiceLineItemsTable).where(eq(invoiceLineItemsTable.invoiceId, id));
+    const tuitionLine   = existingLines.find((l) => l.lineType === "tuition");
+    const tuitionCents  = tuitionLine?.amountCents ?? 0;
+    const additionalCents = (parsed.data.additionalLineItems ?? []).reduce((s, li) => s + li.amountCents, 0);
+    updateFields.totalCents = tuitionCents + additionalCents;
+
+    // Replace non-tuition line items
+    await db.delete(invoiceLineItemsTable)
+      .where(and(eq(invoiceLineItemsTable.invoiceId, id), sql`${invoiceLineItemsTable.lineType} != 'tuition'`));
+
+    if (parsed.data.additionalLineItems.length > 0) {
+      await db.insert(invoiceLineItemsTable).values(
+        parsed.data.additionalLineItems.map((li) => ({
+          invoiceId: id,
+          description: li.description,
+          amountCents: li.amountCents,
+          lineType: li.lineType ?? "other",
+        }))
+      );
+    }
+  }
+
   const [invoice] = await db.update(invoicesTable)
-    .set({ status: parsed.data.status })
+    .set(updateFields)
     .where(eq(invoicesTable.id, id))
     .returning();
 

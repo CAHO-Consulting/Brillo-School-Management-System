@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ageLabel, fmtDate, fmtCurrency, fmtTimestamp } from "@/lib/fmt";
+import { ageLabel, fmtDate, fmtCurrency, fmtTimestamp, today } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
-import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck, X, UserPlus, Mail, Phone } from "lucide-react";
+import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck, X, UserPlus, Mail, Phone, Check, ArrowLeft, Pencil } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
@@ -841,11 +841,35 @@ function AuthorizedPickupsSection({
   );
 }
 
+/* ── Invoice shared constants ─────────────────────────────────────── */
+
+const INV_CYCLES = ["weekly", "biweekly", "monthly", "every6months", "annually"] as const;
+type InvCycle = typeof INV_CYCLES[number];
+
+const INV_CYCLE_COLORS: Record<InvCycle, string> = {
+  weekly:       "bg-blue-100 text-blue-700 border-blue-200",
+  biweekly:     "bg-violet-100 text-violet-700 border-violet-200",
+  monthly:      "bg-emerald-100 text-emerald-700 border-emerald-200",
+  every6months: "bg-orange-100 text-orange-700 border-orange-200",
+  annually:     "bg-amber-100 text-amber-700 border-amber-200",
+};
+
+const INV_FEE_TYPE_COLORS: Record<string, string> = {
+  one_time:  "bg-amber-100 text-amber-700 border-amber-200",
+  recurring: "bg-emerald-100 text-emerald-700 border-emerald-200",
+};
+
+const INV_INPUT_CLS = "w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground";
+
+interface InvCustomLine { id: number; description: string; amountCents: number; lineType: "fee" | "other"; }
+
 /* ── Billing tab ──────────────────────────────────────────────────── */
 
 function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan: any | null }) {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const [showGenerate, setShowGenerate] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState<any | null>(null);
 
   const { data: invoices, isLoading } = useQuery({
     queryKey: ["/api/students/invoices", studentId],
@@ -871,6 +895,10 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
     onError: () => toast({ title: t("billing.toast_update_failed"), variant: "destructive" }),
   });
 
+  function refreshInvoices() {
+    qc.invalidateQueries({ queryKey: ["/api/students/invoices", studentId] });
+  }
+
   return (
     <div className="space-y-4">
       {/* Billing plan card */}
@@ -895,7 +923,17 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
 
       {/* Invoices */}
       <section>
-        <h3 className="text-xs font-bold text-primary uppercase tracking-wider mb-2">{t("billing.invoices")}</h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("billing.invoices")}</h3>
+          <button
+            onClick={() => setShowGenerate(true)}
+            className="flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 transition-colors px-2.5 py-1.5 rounded-xl"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t("billing.new_invoice")}
+          </button>
+        </div>
+
         {isLoading ? (
           <div className="space-y-2">
             {[...Array(3)].map((_, i) => (
@@ -917,15 +955,26 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
                       {inv.dueDate && <> · {t("billing.invoice_due_on", { date: fmtDate(inv.dueDate) })}</>}
                     </div>
                   </div>
-                  {(inv.status === "due" || inv.status === "overdue") && (
-                    <button
-                      onClick={() => markPaid.mutate(inv.id)}
-                      disabled={markPaid.isPending}
-                      className="shrink-0 text-xs font-medium text-secondary hover:underline disabled:opacity-50"
-                    >
-                      {t("billing.mark_paid")}
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {inv.status === "due" && (
+                      <button
+                        onClick={() => setEditingInvoice(inv)}
+                        className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground transition-colors"
+                        title={t("billing.edit_invoice")}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {(inv.status === "due" || inv.status === "overdue") && (
+                      <button
+                        onClick={() => markPaid.mutate(inv.id)}
+                        disabled={markPaid.isPending}
+                        className="text-xs font-medium text-secondary hover:underline disabled:opacity-50"
+                      >
+                        {t("billing.mark_paid")}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -936,6 +985,22 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
           </div>
         )}
       </section>
+
+      {/* Sheets */}
+      {showGenerate && (
+        <StudentGenInvoiceSheet
+          studentId={studentId}
+          onClose={() => setShowGenerate(false)}
+          onCreated={() => { refreshInvoices(); setShowGenerate(false); }}
+        />
+      )}
+      {editingInvoice && (
+        <EditInvoiceSheet
+          invoice={editingInvoice}
+          onClose={() => setEditingInvoice(null)}
+          onSaved={() => { refreshInvoices(); setEditingInvoice(null); }}
+        />
+      )}
     </div>
   );
 }
@@ -1060,6 +1125,544 @@ function ActivityTab({ studentId }: { studentId: number }) {
           <p className="text-sm text-foreground leading-relaxed">{post.content}</p>
         </div>
       ))}
+    </div>
+  );
+}
+
+/* ── Invoice sheet helper ─────────────────────────────────────────── */
+
+function InvSheetWrap({ title, subtitle, step, totalSteps, onBack, onClose, children, footer }: {
+  title: string; subtitle: string;
+  step: number; totalSteps: number;
+  onBack?: () => void; onClose: () => void;
+  children: ReactNode; footer: ReactNode;
+}) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-background rounded-t-3xl shadow-2xl flex flex-col" style={{ maxHeight: "92dvh" }}>
+        <div className="w-10 h-1 bg-border rounded-full mx-auto mt-3 shrink-0" />
+        {/* Header */}
+        <div className="px-5 pt-3 pb-2 border-b border-border shrink-0">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {onBack && (
+                <button onClick={onBack} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground">
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+              <div>
+                <h2 className="text-base font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{title}</h2>
+                <p className="text-xs text-muted-foreground">{subtitle}</p>
+              </div>
+            </div>
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {/* Step progress */}
+          <div className="flex gap-1.5 mt-3">
+            {Array.from({ length: totalSteps }).map((_, i) => (
+              <div key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i < step ? "bg-primary" : "bg-muted"} ${i === step - 1 ? "flex-1" : "w-5"}`} />
+            ))}
+          </div>
+        </div>
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 px-5 py-4">{children}</div>
+        {/* Footer */}
+        <div className="px-5 pt-3 pb-5 border-t border-border shrink-0">{footer}<div className="pb-safe h-1" /></div>
+      </div>
+    </div>
+  );
+}
+
+function InvField({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-xs font-medium text-muted-foreground mb-1.5">{label}</label>
+      {children}
+      {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+    </div>
+  );
+}
+
+/* ── Student Generate Invoice Sheet (3 steps) ─────────────────────── */
+
+function StudentGenInvoiceSheet({ studentId, onClose, onCreated }: {
+  studentId: number; onClose: () => void; onCreated: () => void;
+}) {
+  const { t } = useI18n();
+  const TOTAL = 3;
+  const [step, setStep] = useState(1);
+  const [selectedPlan, setSelectedPlan]   = useState<any | null>(null);
+  const [addedFeeIds, setAddedFeeIds]     = useState<Set<number>>(new Set());
+  const [customLines, setCustomLines]     = useState<InvCustomLine[]>([]);
+  const [customDesc, setCustomDesc]       = useState("");
+  const [customAmount, setCustomAmount]   = useState("");
+  const [dueDate, setDueDate]             = useState(today());
+
+  const { data: plans }    = useQuery({ queryKey: ["/api/billing-plans"], queryFn: async () => (await fetch("/api/billing-plans")).json() as Promise<any[]> });
+  const { data: feePlans } = useQuery({ queryKey: ["/api/fee-plans"],     queryFn: async () => (await fetch("/api/fee-plans")).json()     as Promise<any[]> });
+
+  const selectedFees = (feePlans ?? []).filter((f: any) => addedFeeIds.has(f.id));
+  const tuitionCents = selectedPlan?.rateCents ?? 0;
+  const feeCents     = selectedFees.reduce((s: number, f: any) => s + f.amountCents, 0);
+  const customCents  = customLines.reduce((s, l) => s + l.amountCents, 0);
+  const totalCents   = tuitionCents + feeCents + customCents;
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const additionalLineItems = [
+        ...selectedFees.map((f: any) => ({ description: f.name, amountCents: f.amountCents, lineType: "fee" as const })),
+        ...customLines.map((l)        => ({ description: l.description, amountCents: l.amountCents, lineType: "other" as const })),
+      ];
+      const res = await fetch("/api/invoices", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId, billingPlanId: selectedPlan!.id, dueDate, additionalLineItems }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => { toast({ title: t("billing.toast_invoice_created") }); onCreated(); },
+    onError:   () =>   toast({ title: t("billing.toast_invoice_failed"), variant: "destructive" }),
+  });
+
+  function handleAddCustom() {
+    const amount = parseFloat(customAmount);
+    if (!customDesc.trim() || isNaN(amount) || amount <= 0) return;
+    setCustomLines((p) => [...p, { id: Date.now(), description: customDesc.trim(), amountCents: Math.round(amount * 100), lineType: "other" }]);
+    setCustomDesc(""); setCustomAmount("");
+  }
+
+  const canNext = step === 1 ? !!selectedPlan : step === 2 ? !!dueDate : false;
+
+  const STEP_SUBTITLES = [t("billing.step_plan"), t("billing.step_line_items"), t("billing.step_review")];
+
+  return (
+    <InvSheetWrap
+      title={t("billing.generate_invoice")}
+      subtitle={STEP_SUBTITLES[step - 1]}
+      step={step} totalSteps={TOTAL}
+      onBack={step > 1 ? () => setStep((s) => s - 1) : undefined}
+      onClose={onClose}
+      footer={
+        step < TOTAL ? (
+          <button onClick={() => setStep((s) => s + 1)} disabled={!canNext}
+            className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
+            {t("billing.next")} <ChevronRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <button onClick={() => mutation.mutate()} disabled={mutation.isPending || !dueDate}
+            className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-40 transition-colors">
+            {mutation.isPending ? t("common.loading") : t("billing.generate_btn")}
+          </button>
+        )
+      }
+    >
+      {step === 1 && (
+        <InvStepPlan plans={plans ?? []} selected={selectedPlan} onSelect={(p) => { setSelectedPlan(p); setStep(2); }} />
+      )}
+      {step === 2 && (
+        <InvStepLineItems
+          tuitionPlan={selectedPlan} feePlans={feePlans ?? []}
+          addedFeeIds={addedFeeIds}
+          onToggleFee={(id) => setAddedFeeIds((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}
+          customLines={customLines} onRemoveCustom={(id) => setCustomLines((p) => p.filter((l) => l.id !== id))}
+          customDesc={customDesc} setCustomDesc={setCustomDesc}
+          customAmount={customAmount} setCustomAmount={setCustomAmount}
+          onAddCustom={handleAddCustom}
+          dueDate={dueDate} setDueDate={setDueDate} totalCents={totalCents}
+        />
+      )}
+      {step === 3 && (
+        <InvStepReview tuitionPlan={selectedPlan} selectedFees={selectedFees} customLines={customLines} dueDate={dueDate} totalCents={totalCents} />
+      )}
+    </InvSheetWrap>
+  );
+}
+
+/* ── Edit Invoice Sheet ───────────────────────────────────────────── */
+
+function EditInvoiceSheet({ invoice, onClose, onSaved }: {
+  invoice: any; onClose: () => void; onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [dueDate, setDueDate] = useState<string>(invoice.dueDate ?? today());
+  const [existingLines, setExistingLines]   = useState<InvCustomLine[]>([]);
+  const [addedFeeIds, setAddedFeeIds]       = useState<Set<number>>(new Set());
+  const [customLines, setCustomLines]       = useState<InvCustomLine[]>([]);
+  const [customDesc, setCustomDesc]         = useState("");
+  const [customAmount, setCustomAmount]     = useState("");
+  const [tuitionCents, setTuitionCents]     = useState(0);
+  const [linesLoaded, setLinesLoaded]       = useState(false);
+
+  const { data: feePlans } = useQuery({ queryKey: ["/api/fee-plans"], queryFn: async () => (await fetch("/api/fee-plans")).json() as Promise<any[]> });
+
+  // Load existing line items
+  useQuery({
+    queryKey: ["/api/invoices/line-items", invoice.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/invoices/${invoice.id}/line-items`);
+      const items = await res.json() as any[];
+      const tuition = items.find((li: any) => li.lineType === "tuition");
+      const others  = items.filter((li: any) => li.lineType !== "tuition");
+      setTuitionCents(tuition?.amountCents ?? 0);
+      setExistingLines(others.map((li: any) => ({ id: li.id, description: li.description, amountCents: li.amountCents, lineType: li.lineType as "fee" | "other" })));
+      setLinesLoaded(true);
+      return items;
+    },
+  });
+
+  const selectedFees = (feePlans ?? []).filter((f: any) => addedFeeIds.has(f.id));
+  const feeCents     = selectedFees.reduce((s: number, f: any) => s + f.amountCents, 0);
+  const existCents   = existingLines.reduce((s, l) => s + l.amountCents, 0);
+  const customCents  = customLines.reduce((s, l) => s + l.amountCents, 0);
+  const totalCents   = tuitionCents + existCents + feeCents + customCents;
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const additionalLineItems = [
+        ...existingLines.map((l) => ({ description: l.description, amountCents: l.amountCents, lineType: l.lineType })),
+        ...selectedFees.map((f: any) => ({ description: f.name, amountCents: f.amountCents, lineType: "fee" as const })),
+        ...customLines.map((l)        => ({ description: l.description, amountCents: l.amountCents, lineType: l.lineType })),
+      ];
+      const res = await fetch(`/api/invoices/${invoice.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dueDate, additionalLineItems }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => { toast({ title: t("billing.toast_invoice_updated") }); onSaved(); },
+    onError:   () =>   toast({ title: t("billing.toast_invoice_update_failed"), variant: "destructive" }),
+  });
+
+  function handleAddCustom() {
+    const amount = parseFloat(customAmount);
+    if (!customDesc.trim() || isNaN(amount) || amount <= 0) return;
+    setCustomLines((p) => [...p, { id: Date.now(), description: customDesc.trim(), amountCents: Math.round(amount * 100), lineType: "other" }]);
+    setCustomDesc(""); setCustomAmount("");
+  }
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-background rounded-t-3xl shadow-2xl flex flex-col" style={{ maxHeight: "92dvh" }}>
+        <div className="w-10 h-1 bg-border rounded-full mx-auto mt-3 shrink-0" />
+        {/* Header */}
+        <div className="px-5 pt-3 pb-3 border-b border-border shrink-0">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{t("billing.edit_invoice")}</h2>
+            <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent text-muted-foreground">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground mt-0.5">{fmtCurrency(invoice.totalCents)} · {t("billing.invoice_due_on", { date: fmtDate(invoice.dueDate) })}</p>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5">
+          {!linesLoaded ? (
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => <div key={i} className="h-12 bg-muted rounded-2xl animate-pulse" />)}
+            </div>
+          ) : (
+            <>
+              {/* Tuition — read-only */}
+              <section>
+                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_tuition")}</div>
+                <div className="bg-primary/5 border border-primary/20 rounded-2xl px-4 py-3 flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">Tuition</span>
+                  <span className="text-sm font-bold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(tuitionCents)}</span>
+                </div>
+              </section>
+
+              {/* Existing non-tuition lines */}
+              {existingLines.length > 0 && (
+                <section>
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.existing_charges")}</div>
+                  <div className="space-y-2">
+                    {existingLines.map((l) => (
+                      <div key={l.id} className="flex items-center justify-between px-4 py-3 bg-card border border-card-border rounded-2xl">
+                        <span className="text-sm text-foreground">{l.description}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(l.amountCents)}</span>
+                          <button onClick={() => setExistingLines((p) => p.filter((x) => x.id !== l.id))} className="text-muted-foreground hover:text-destructive transition-colors">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Optional fee plans to add */}
+              {(feePlans ?? []).length > 0 && (
+                <section>
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_optional_fees")}</div>
+                  <div className="space-y-2">
+                    {(feePlans ?? []).map((f: any) => {
+                      const on = addedFeeIds.has(f.id);
+                      return (
+                        <button key={f.id} type="button" onClick={() => setAddedFeeIds((prev) => { const n = new Set(prev); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}
+                          className={`w-full text-left px-4 py-3 rounded-2xl border transition-colors flex items-center justify-between gap-3 ${on ? "bg-secondary/10 border-secondary" : "bg-card border-card-border hover:border-secondary/40"}`}>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium text-foreground">{f.name}</div>
+                            <div className="text-xs text-muted-foreground mt-0.5">{f.feeType === "recurring" && f.recurrenceCycle ? `Recurring · ${f.recurrenceCycle}` : "One-time"}</div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(f.amountCents)}</span>
+                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${on ? "bg-secondary border-secondary" : "border-muted-foreground/40"}`}>
+                              {on && <Check className="w-3 h-3 text-white" />}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Custom charge */}
+              <section>
+                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_custom_charge")}</div>
+                {customLines.length > 0 && (
+                  <div className="space-y-2 mb-2">
+                    {customLines.map((l) => (
+                      <div key={l.id} className="flex items-center justify-between px-4 py-3 bg-card border border-card-border rounded-2xl">
+                        <span className="text-sm text-foreground">{l.description}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(l.amountCents)}</span>
+                          <button onClick={() => setCustomLines((p) => p.filter((x) => x.id !== l.id))} className="text-muted-foreground hover:text-destructive transition-colors">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <input value={customDesc} onChange={(e) => setCustomDesc(e.target.value)} placeholder={t("billing.custom_desc_placeholder")} className={`${INV_INPUT_CLS} flex-1`}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddCustom(); } }} />
+                  <div className="relative w-24 shrink-0">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+                    <input type="number" min="0" step="0.01" value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} placeholder="0.00" className={`${INV_INPUT_CLS} pl-6 pr-2`}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddCustom(); } }} />
+                  </div>
+                  <button type="button" onClick={handleAddCustom} className="shrink-0 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
+                    {t("billing.custom_add_btn")}
+                  </button>
+                </div>
+              </section>
+
+              {/* Due date */}
+              <InvField label={t("billing.due_date")}>
+                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={INV_INPUT_CLS} />
+              </InvField>
+
+              {/* Running total */}
+              <div className="bg-muted rounded-2xl px-4 py-3 flex items-center justify-between">
+                <span className="text-sm font-semibold text-foreground">{t("billing.invoice_total")}</span>
+                <span className="text-xl font-bold text-primary" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(totalCents)}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 pt-3 pb-5 border-t border-border shrink-0">
+          <button onClick={() => mutation.mutate()} disabled={mutation.isPending || !linesLoaded}
+            className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-40 transition-colors">
+            {mutation.isPending ? t("common.loading") : t("billing.save_changes")}
+          </button>
+          <div className="pb-safe h-1" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Plan step ────────────────────────────────────────────────────── */
+
+function InvStepPlan({ plans, selected, onSelect }: { plans: any[]; selected: any | null; onSelect: (p: any) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-2">
+      {plans.map((p: any) => {
+        const cycle = p.cycle as InvCycle;
+        const colorCls = INV_CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
+        const isSelected = selected?.id === p.id;
+        return (
+          <button key={p.id} onClick={() => onSelect(p)}
+            className={`w-full text-left px-4 py-3 rounded-2xl border transition-colors ${isSelected ? "bg-primary/10 border-primary" : "bg-card border-card-border hover:border-primary/40"}`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold text-foreground">{p.name}</div>
+                <div className="text-base font-bold text-foreground mt-0.5" style={{ fontFamily: "Fraunces, serif" }}>
+                  {fmtCurrency(p.rateCents)}
+                  <span className="text-xs font-normal text-muted-foreground ml-1">
+                    {t("billing.per_cycle", { cycle: t(`billing.cycle.${p.cycle}` as any) ?? p.cycle })}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>{t(`billing.cycle.${cycle}` as any) ?? cycle}</span>
+                {isSelected && <Check className="w-4 h-4 text-primary" />}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── Line items step ─────────────────────────────────────────────── */
+
+function InvStepLineItems({
+  tuitionPlan, feePlans, addedFeeIds, onToggleFee,
+  customLines, onRemoveCustom,
+  customDesc, setCustomDesc, customAmount, setCustomAmount, onAddCustom,
+  dueDate, setDueDate, totalCents,
+}: {
+  tuitionPlan: any; feePlans: any[];
+  addedFeeIds: Set<number>; onToggleFee: (id: number) => void;
+  customLines: InvCustomLine[]; onRemoveCustom: (id: number) => void;
+  customDesc: string; setCustomDesc: (v: string) => void;
+  customAmount: string; setCustomAmount: (v: string) => void;
+  onAddCustom: () => void;
+  dueDate: string; setDueDate: (v: string) => void;
+  totalCents: number;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-5">
+      {/* Tuition read-only */}
+      <section>
+        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_tuition")}</div>
+        <div className="bg-primary/5 border border-primary/20 rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span className="text-sm font-medium text-foreground">{tuitionPlan?.name} Tuition</span>
+          <span className="text-sm font-bold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(tuitionPlan?.rateCents ?? 0)}</span>
+        </div>
+      </section>
+
+      {/* Optional fee plans */}
+      {feePlans.length > 0 && (
+        <section>
+          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_optional_fees")}</div>
+          <div className="space-y-2">
+            {feePlans.map((f: any) => {
+              const on = addedFeeIds.has(f.id);
+              return (
+                <button key={f.id} type="button" onClick={() => onToggleFee(f.id)}
+                  className={`w-full text-left px-4 py-3 rounded-2xl border transition-colors flex items-center justify-between gap-3 ${on ? "bg-secondary/10 border-secondary" : "bg-card border-card-border hover:border-secondary/40"}`}>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-foreground">{f.name}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{f.feeType === "recurring" && f.recurrenceCycle ? `Recurring · ${f.recurrenceCycle}` : "One-time"}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(f.amountCents)}</span>
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${on ? "bg-secondary border-secondary" : "border-muted-foreground/40"}`}>
+                      {on && <Check className="w-3 h-3 text-white" />}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Custom line items */}
+      <section>
+        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_custom_charge")}</div>
+        {customLines.length > 0 && (
+          <div className="space-y-2 mb-2">
+            {customLines.map((l) => (
+              <div key={l.id} className="flex items-center justify-between px-4 py-3 bg-card border border-card-border rounded-2xl">
+                <span className="text-sm text-foreground">{l.description}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(l.amountCents)}</span>
+                  <button onClick={() => onRemoveCustom(l.id)} className="text-muted-foreground hover:text-destructive transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <input value={customDesc} onChange={(e) => setCustomDesc(e.target.value)} placeholder={t("billing.custom_desc_placeholder")} className={`${INV_INPUT_CLS} flex-1`}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onAddCustom(); } }} />
+          <div className="relative w-24 shrink-0">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+            <input type="number" min="0" step="0.01" value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} placeholder="0.00" className={`${INV_INPUT_CLS} pl-6 pr-2`}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onAddCustom(); } }} />
+          </div>
+          <button type="button" onClick={onAddCustom} className="shrink-0 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
+            {t("billing.custom_add_btn")}
+          </button>
+        </div>
+      </section>
+
+      {/* Due date */}
+      <section>
+        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.due_date")}</div>
+        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={INV_INPUT_CLS} />
+      </section>
+
+      {/* Running total */}
+      <div className="bg-muted rounded-2xl px-4 py-3 flex items-center justify-between">
+        <span className="text-sm font-semibold text-foreground">{t("billing.invoice_total")}</span>
+        <span className="text-xl font-bold text-primary" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(totalCents)}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ── Review step ─────────────────────────────────────────────────── */
+
+function InvStepReview({ tuitionPlan, selectedFees, customLines, dueDate, totalCents }: {
+  tuitionPlan: any; selectedFees: any[]; customLines: InvCustomLine[]; dueDate: string; totalCents: number;
+}) {
+  const { t } = useI18n();
+  const allLines = [
+    { description: `${tuitionPlan?.name} Tuition`, amountCents: tuitionPlan?.rateCents ?? 0 },
+    ...selectedFees.map((f: any) => ({ description: f.name, amountCents: f.amountCents })),
+    ...customLines.map((l)        => ({ description: l.description, amountCents: l.amountCents })),
+  ];
+  return (
+    <div className="space-y-4">
+      <div>
+        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.due_date")}</div>
+        <div className="text-sm font-semibold text-foreground">{fmtDate(dueDate)}</div>
+      </div>
+      <div>
+        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.step_line_items")}</div>
+        <div className="bg-card border border-card-border rounded-2xl overflow-hidden">
+          {allLines.map((line, i) => (
+            <div key={i} className={`flex items-center justify-between px-4 py-3 ${i < allLines.length - 1 ? "border-b border-border" : ""}`}>
+              <span className="text-sm text-foreground">{line.description}</span>
+              <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(line.amountCents)}</span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between px-4 py-3 bg-primary/5 border-t border-primary/15">
+            <span className="text-sm font-bold text-foreground">{t("billing.invoice_total")}</span>
+            <span className="text-lg font-bold text-primary" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(totalCents)}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
