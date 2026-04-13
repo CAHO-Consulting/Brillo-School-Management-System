@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fmtDate, fmtTimestampFull } from "@/lib/fmt";
+import { fmtDate, fmtTimestampFull, today } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Avatar } from "@/components/Avatar";
-import { Search, ChevronRight, ArrowLeft, Pencil, Check, X } from "lucide-react";
+import { Search, ChevronRight, ArrowLeft, Pencil, Check, X, Plus } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
@@ -25,11 +25,20 @@ export default function AdminStaff() {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [selectedStaff, setSelectedStaff] = useState<any | null>(null);
+  const [showNewForm, setShowNewForm] = useState(false);
 
   const { data: staff, isLoading } = useQuery({
     queryKey: ["/api/staff"],
     queryFn: async () => {
       const res = await fetch("/api/staff");
+      return res.json() as Promise<any[]>;
+    },
+  });
+
+  const { data: classrooms } = useQuery({
+    queryKey: ["/api/classrooms"],
+    queryFn: async () => {
+      const res = await fetch("/api/classrooms");
       return res.json() as Promise<any[]>;
     },
   });
@@ -124,6 +133,22 @@ export default function AdminStaff() {
           <EmptyState type="staff" message={t("staff.no_staff")} />
         )}
       </div>
+
+      {/* FAB */}
+      <button
+        onClick={() => setShowNewForm(true)}
+        aria-label={t("staff.add_staff")}
+        className="fixed bottom-6 right-6 z-20 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-xl hover:bg-primary/90 active:scale-95 transition-all flex items-center justify-center"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
+
+      {showNewForm && (
+        <NewStaffSheet
+          classrooms={classrooms ?? []}
+          onClose={() => setShowNewForm(false)}
+        />
+      )}
     </div>
   );
 }
@@ -524,6 +549,210 @@ function ClockRecordsTable({ staffId, editorId }: { staffId: number; editorId: n
         </div>
       )}
     </section>
+  );
+}
+
+/* ── Add Staff Sheet ───────────────────────────────────────────── */
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-xs font-medium text-muted-foreground mb-1.5">{label}</label>
+      {children}
+      {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+    </div>
+  );
+}
+
+const INPUT_CLS =
+  "w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground";
+
+function NewStaffSheet({ classrooms, onClose }: { classrooms: any[]; onClose: () => void }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [role, setRole] = useState("teacher");
+  const [classroomId, setClassroomId] = useState("");
+  const [startDate, setStartDate] = useState(today());
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
+  const mutation = useMutation({
+    mutationFn: async (body: any) => {
+      const res = await fetch("/api/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/staff"] });
+      toast({ title: t("staff.toast_added") });
+      onClose();
+    },
+    onError: () => {
+      toast({ title: t("staff.toast_add_failed"), variant: "destructive" });
+    },
+  });
+
+  function validate() {
+    const errs: Record<string, string> = {};
+    if (!firstName.trim()) errs.firstName = t("staff.err_first_name");
+    if (!lastName.trim()) errs.lastName = t("staff.err_last_name");
+    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) errs.email = t("staff.err_email");
+    if (!phone.trim()) errs.phone = t("staff.err_phone");
+    if (!startDate) errs.startDate = t("staff.err_start_date");
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validate()) return;
+    mutation.mutate({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      role,
+      classroomId: classroomId ? parseInt(classroomId, 10) : null,
+      startDate,
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col justify-end">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        onClick={onClose}
+      />
+
+      {/* Sheet */}
+      <div className="relative bg-background rounded-t-3xl shadow-2xl max-h-[92dvh] flex flex-col overflow-hidden">
+        {/* Handle + header */}
+        <div className="px-5 pt-4 pb-3 border-b border-border shrink-0">
+          <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>
+              {t("staff.new_staff")}
+            </h2>
+            <button
+              onClick={onClose}
+              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-accent transition-colors text-muted-foreground"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable form body */}
+        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
+          {/* Name row */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("staff.first_name")} error={errors.firstName}>
+              <input
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Elena"
+                className={INPUT_CLS}
+              />
+            </Field>
+            <Field label={t("staff.last_name")} error={errors.lastName}>
+              <input
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Voss"
+                className={INPUT_CLS}
+              />
+            </Field>
+          </div>
+
+          {/* Email */}
+          <Field label={t("staff.email")} error={errors.email}>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="elena@sunrisemontessori.com"
+              className={INPUT_CLS}
+            />
+          </Field>
+
+          {/* Phone */}
+          <Field label={t("staff.phone")} error={errors.phone}>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="(512) 555-0000"
+              className={INPUT_CLS}
+            />
+          </Field>
+
+          {/* Role */}
+          <Field label={t("staff.role_label")} error={errors.role}>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className={INPUT_CLS}
+            >
+              {ROLE_VALUES.map((r) => (
+                <option key={r} value={r}>
+                  {t(roleLabelKey(r) as any)}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {/* Classroom (optional) */}
+          <Field label={t("staff.classroom_optional")}>
+            <select
+              value={classroomId}
+              onChange={(e) => setClassroomId(e.target.value)}
+              className={INPUT_CLS}
+            >
+              <option value="">—</option>
+              {classrooms.map((c: any) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </Field>
+
+          {/* Start date */}
+          <Field label={t("staff.start_date")} error={errors.startDate}>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className={INPUT_CLS}
+            />
+          </Field>
+
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={mutation.isPending}
+            className="w-full py-3 rounded-2xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 disabled:opacity-60 transition-colors mt-2"
+          >
+            {mutation.isPending ? t("common.loading") : t("staff.add_staff")}
+          </button>
+
+          <div className="pb-safe h-4" />
+        </form>
+      </div>
+    </div>
   );
 }
 
