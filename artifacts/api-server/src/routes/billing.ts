@@ -1,7 +1,21 @@
 import { Router, type IRouter } from "express";
 import { db, billingPlansTable, feePlansTable, invoicesTable, invoiceLineItemsTable, studentsTable, studentParentsTable, studentBillingPlansTable } from "@workspace/db";
 import { eq, and, sql, or } from "drizzle-orm";
-import { CreateBillingPlanBody, CreateFeePlanBody, CreateInvoiceBody, UpdateInvoiceBody } from "@workspace/api-zod";
+import { CreateBillingPlanBody, CreateFeePlanBody, UpdateInvoiceBody } from "@workspace/api-zod";
+import { z } from "zod";
+
+const AdditionalLineItemSchema = z.object({
+  description: z.string().min(1),
+  amountCents: z.number().int().min(1),
+  lineType: z.enum(["fee", "other"]).default("other"),
+});
+
+const ExtendedCreateInvoiceBody = z.object({
+  studentId: z.number().int(),
+  billingPlanId: z.number().int(),
+  dueDate: z.string().min(1),
+  additionalLineItems: z.array(AdditionalLineItemSchema).optional().default([]),
+});
 
 const router: IRouter = Router();
 
@@ -134,7 +148,7 @@ router.get("/students/:id/invoices", async (req, res): Promise<void> => {
 });
 
 router.post("/invoices", async (req, res): Promise<void> => {
-  const parsed = CreateInvoiceBody.safeParse(req.body);
+  const parsed = ExtendedCreateInvoiceBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
   const [plan] = await db.select().from(billingPlansTable).where(eq(billingPlansTable.id, parsed.data.billingPlanId));
@@ -143,22 +157,38 @@ router.post("/invoices", async (req, res): Promise<void> => {
   const schoolResult = await db.execute(sql`SELECT payment_reference FROM schools LIMIT 1`);
   const paymentRef = (schoolResult.rows[0] as any)?.payment_reference ?? null;
 
+  const additionalCents = (parsed.data.additionalLineItems ?? []).reduce((s, li) => s + li.amountCents, 0);
+  const totalCents = plan.rateCents + additionalCents;
+
   const [invoice] = await db.insert(invoicesTable).values({
     studentId: parsed.data.studentId,
     billingPlanId: parsed.data.billingPlanId,
     issuedDate: new Date().toISOString().slice(0, 10),
     dueDate: parsed.data.dueDate,
     status: "due",
-    totalCents: plan.rateCents,
+    totalCents,
     paymentReference: paymentRef,
   }).returning();
 
+  // Always insert the tuition line first
   await db.insert(invoiceLineItemsTable).values({
     invoiceId: invoice.id,
     description: `${plan.name} Tuition`,
     amountCents: plan.rateCents,
     lineType: "tuition",
   });
+
+  // Insert any additional line items
+  if (parsed.data.additionalLineItems && parsed.data.additionalLineItems.length > 0) {
+    await db.insert(invoiceLineItemsTable).values(
+      parsed.data.additionalLineItems.map((li) => ({
+        invoiceId: invoice.id,
+        description: li.description,
+        amountCents: li.amountCents,
+        lineType: li.lineType ?? "other",
+      }))
+    );
+  }
 
   const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, parsed.data.studentId));
 
