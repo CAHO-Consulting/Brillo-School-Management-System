@@ -870,6 +870,7 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
   const qc = useQueryClient();
   const [showGenerate, setShowGenerate] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<any | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("due");
 
   const { data: invoices, isLoading } = useQuery({
     queryKey: ["/api/students/invoices", studentId],
@@ -878,6 +879,11 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
       return res.json() as Promise<any[]>;
     },
   });
+
+  const all = invoices ?? [];
+  const dueCents     = all.filter((i) => i.status === "due").reduce((s: number, i: any) => s + i.totalCents, 0);
+  const overdueCents = all.filter((i) => i.status === "overdue").reduce((s: number, i: any) => s + i.totalCents, 0);
+  const filtered     = statusFilter === "" ? all : all.filter((i) => i.status === statusFilter);
 
   const markPaid = useMutation({
     mutationFn: async (invoiceId: number) => {
@@ -923,7 +929,7 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
 
       {/* Invoices */}
       <section>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold text-primary uppercase tracking-wider">{t("billing.invoices")}</h3>
           <button
             onClick={() => setShowGenerate(true)}
@@ -934,15 +940,55 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
           </button>
         </div>
 
+        {/* Summary cards */}
+        {!isLoading && (
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+              <div className="text-xs font-medium text-amber-600 mb-1">{t("billing.due_label")}</div>
+              <div className="text-lg font-bold text-amber-700">{fmtCurrency(dueCents)}</div>
+            </div>
+            <div className="bg-red-50 border border-red-200 rounded-2xl p-3">
+              <div className="text-xs font-medium text-red-500 mb-1">{t("billing.overdue_label")}</div>
+              <div className="text-lg font-bold text-red-600">{fmtCurrency(overdueCents)}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Status filter chips */}
+        {!isLoading && (
+          <div className="flex items-center gap-1.5 flex-wrap mb-3">
+            {([
+              { key: "", label: t("common.all") },
+              { key: "due",      label: t("status.due") },
+              { key: "overdue",  label: t("status.overdue") },
+              { key: "paid",     label: t("status.paid") },
+              { key: "void",     label: t("status.void") },
+            ] as const).map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setStatusFilter(key)}
+                className={[
+                  "px-3 py-1 rounded-full text-xs font-semibold border transition-colors",
+                  statusFilter === key
+                    ? "bg-primary text-white border-primary"
+                    : "bg-card text-muted-foreground border-card-border hover:bg-accent",
+                ].join(" ")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {isLoading ? (
           <div className="space-y-2">
             {[...Array(3)].map((_, i) => (
               <div key={i} className="bg-card border border-card-border rounded-2xl p-4 animate-pulse h-16" />
             ))}
           </div>
-        ) : invoices && invoices.length > 0 ? (
+        ) : filtered.length > 0 ? (
           <div className="space-y-2">
-            {invoices.map((inv: any) => (
+            {filtered.map((inv: any) => (
               <div key={inv.id} className="bg-card border border-card-border rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
