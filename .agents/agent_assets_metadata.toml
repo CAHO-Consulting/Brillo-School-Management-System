@@ -6,3 +6,9 @@ id = "tQ9fnAs7zDDSvkLTsCboR"
 uri = "file://exports/Brillo_Requirements_Audit.md"
 type = "text"
 title = "Brillo Requirements Audit"
+
+[[outputs]]
+id = "zh5rZW_UzR_kIg-gLcN4J"
+uri = "file://BLUEPRINT.md"
+type = "text"
+title = "Brillo — System Blueprint"
