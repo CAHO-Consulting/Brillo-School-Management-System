@@ -62,6 +62,16 @@ export default defineConfig({
     port,
     host: "0.0.0.0",
     allowedHosts: true,
+    // On Replit, a shared nginx proxy already routes /api → Express.
+    // Locally (Docker or bare machine), Vite proxies /api to the API server.
+    ...(process.env.REPL_ID === undefined && {
+      proxy: {
+        "/api": {
+          target: process.env.API_URL ?? "http://localhost:8080",
+          changeOrigin: true,
+        },
+      },
+    }),
     fs: {
       strict: true,
       deny: ["**/.*"],
