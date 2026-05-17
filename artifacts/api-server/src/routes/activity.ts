@@ -166,7 +166,6 @@ router.get("/infant-logs/:studentId", async (req, res): Promise<void> => {
 router.get("/students/:id/infant-logs", async (req, res): Promise<void> => {
   const studentId = parseInt(req.params.id, 10);
   if (isNaN(studentId)) { res.status(400).json({ error: "Invalid id" }); return; }
-  req.params.studentId = req.params.id;
   const today = new Date().toISOString().slice(0, 10);
 
   const logs = await db.select({ log: infantLogsTable, staff: staffTable })

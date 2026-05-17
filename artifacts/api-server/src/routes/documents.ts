@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, documentsTable, studentsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
-import { UploadStudentDocumentBody } from "@workspace/api-zod";
+import { UploadStudentDocumentBody } from "../lib/schemas";
 
 const router: IRouter = Router();
 

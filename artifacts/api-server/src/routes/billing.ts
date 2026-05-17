@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, billingPlansTable, feePlansTable, invoicesTable, invoiceLineItemsTable, studentsTable, studentParentsTable, studentBillingPlansTable } from "@workspace/db";
 import { eq, and, sql, or } from "drizzle-orm";
-import { CreateBillingPlanBody, CreateFeePlanBody, UpdateInvoiceBody } from "@workspace/api-zod";
+import { CreateBillingPlanBody, CreateFeePlanBody, UpdateInvoiceBody } from "../lib/schemas";
 import { z } from "zod";
 
 const AdditionalLineItemSchema = z.object({

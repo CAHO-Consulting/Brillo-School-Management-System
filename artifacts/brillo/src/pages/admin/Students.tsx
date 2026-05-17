@@ -1135,7 +1135,7 @@ function ChangePlanSheet({ studentId, onClose, onAssigned }: {
           ) : (
             <div className="space-y-2">
               {(plans ?? []).map((plan: any) => {
-                const cycle = plan.cycle as string;
+                const cycle = plan.cycle as keyof typeof INV_CYCLE_COLORS;
                 const colorCls = INV_CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
                 const isSelected = selectedId === plan.id;
                 return (

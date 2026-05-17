@@ -3,7 +3,7 @@ import { db, studentsTable, classroomsTable, parentsTable, studentParentsTable, 
 import { eq, and, sql, inArray, or } from "drizzle-orm";
 import {
   CreateStudentBody, AddStudentParentBody,
-} from "@workspace/api-zod";
+} from "../lib/schemas";
 
 const router: IRouter = Router();
 

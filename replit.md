@@ -25,6 +25,13 @@ Full-stack Montessori school management app for Sunrise Montessori, Austin TX. B
 - `artifacts/api-server` — Express REST API on port 8080 (proxied to port 80 at `/api/`)
 - `artifacts/brillo` — React + Vite frontend on port 24690 (proxied to port 80 at `/`)
 
+### Shared Libraries
+- `lib/db` — Drizzle ORM schema + DB client (used by api-server)
+- `lib/api-client-react` — React Query hooks + TypeScript types generated from OpenAPI spec (used by brillo frontend); contains `openapi.yaml` and `orval.config.ts` for future codegen (`pnpm --filter @workspace/api-client-react run codegen`)
+
+### API Server Schemas
+- `artifacts/api-server/src/lib/schemas.ts` — Zod validation schemas for request/response bodies (local to api-server, not a shared lib)
+
 ### Responsive Layout
 - **Desktop** (≥768px): Full-width layout with sidebar navigation, top header with page title, no bottom nav
 - **Mobile** (<768px): Centered 430px-max container with bottom nav, mobile header with brillo branding

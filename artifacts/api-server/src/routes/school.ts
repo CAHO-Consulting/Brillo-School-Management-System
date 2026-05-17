@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, schoolsTable, auditLogTable, staffTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
-import { UpdateSchoolSettingsBody } from "@workspace/api-zod";
+import { UpdateSchoolSettingsBody } from "../lib/schemas";
 
 const router: IRouter = Router();
 
