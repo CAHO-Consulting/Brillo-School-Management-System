@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { fmtCurrency, fmtTimestampFull } from "@/lib/fmt";
 import { Users, Clock, FileWarning, DollarSign, BookOpen } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import type { DashboardStats, DashboardStatsClassroomOccupancyItem, ActivityPost } from "@workspace/api-client-react";
+
+type DashboardResponse = DashboardStats & { checkinTrend: { day: string; count: number }[] };
 
 /* ── tiny pure-SVG sparkline ─────────────────────────────────────── */
 
@@ -62,13 +65,13 @@ export default function AdminDashboard() {
     queryKey: ["/api/dashboard"],
     queryFn: async () => {
       const res = await fetch("/api/dashboard");
-      return res.json() as Promise<any>;
+      return res.json() as Promise<DashboardResponse>;
     },
     refetchInterval: 30000,
   });
 
   const locale = lang === "es" ? "es-MX" : "en-US";
-  const trendCounts: number[] = (stats?.checkinTrend ?? []).map((d: any) => d.count);
+  const trendCounts: number[] = (stats?.checkinTrend ?? []).map((d) => d.count);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -124,7 +127,7 @@ export default function AdminDashboard() {
           <section>
             <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("dashboard.classroom_occupancy")}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {stats.classroomOccupancy.map((room: any) => (
+              {stats.classroomOccupancy.map((room: DashboardStatsClassroomOccupancyItem) => (
                 <div key={room.classroomId} className="bg-card border border-card-border rounded-2xl px-4 py-3 shadow-xs">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-semibold text-foreground">{room.classroomName}</span>
@@ -146,7 +149,7 @@ export default function AdminDashboard() {
           <section>
             <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("dashboard.recent_activity")}</h2>
             <div className="space-y-2">
-              {stats.recentActivity.slice(0, 3).map((post: any) => (
+              {stats.recentActivity.slice(0, 3).map((post: ActivityPost) => (
                 <div key={post.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                   <div className="flex items-start gap-2">
                     <BookOpen className="w-4 h-4 text-primary shrink-0 mt-0.5" />

@@ -6,34 +6,12 @@ import { Send, Users, ShieldCheck } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
+import type { Conversation, ConversationMessage } from "@workspace/api-client-react";
 
 const PARENT_ID = 1;
 const PARENT_TYPE = "parent";
 
 /* ── Types ─────────────────────────────────────────────────────────── */
-
-type Participant = { id: number; type: string; name: string };
-
-type ConversationSummary = {
-  id: number;
-  studentId: number;
-  studentName: string;
-  staffGroup: string; // 'teacher' | 'admin'
-  lastMessage: string | null;
-  lastMessageAt: string;
-  unreadCount: number;
-  participants: Participant[];
-};
-
-type ConvMessage = {
-  id: number;
-  conversationId: number;
-  senderId: number;
-  senderType: string;
-  senderName: string;
-  content: string;
-  sentAt: string;
-};
 
 type StudentInfo = {
   id: number;
@@ -47,13 +25,13 @@ type StudentInfo = {
 export default function ParentMessages() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const [activeConv, setActiveConv] = useState<ConversationSummary | null>(null);
+  const [activeConv, setActiveConv] = useState<Conversation | null>(null);
 
   const { data: conversations, isLoading } = useQuery({
     queryKey: ["/api/conversations", PARENT_ID, PARENT_TYPE],
     queryFn: async () => {
       const res = await fetch(`/api/conversations?userId=${PARENT_ID}&userType=${PARENT_TYPE}`);
-      return res.json() as Promise<ConversationSummary[]>;
+      return res.json() as Promise<Conversation[]>;
     },
     refetchInterval: 10000,
   });
@@ -68,12 +46,12 @@ export default function ParentMessages() {
 
   // Map: studentId → { teacher, admin } conversations
   const convMap = useMemo(() => {
-    const m = new Map<number, { teacher?: ConversationSummary; admin?: ConversationSummary }>();
+    const m = new Map<number, { teacher?: Conversation; admin?: Conversation }>();
     for (const conv of conversations ?? []) {
-      const entry = m.get(conv.studentId) ?? {};
+      const entry = m.get(conv.studentId!) ?? {};
       if (conv.staffGroup === "teacher") entry.teacher = conv;
       else if (conv.staffGroup === "admin") entry.admin = conv;
-      m.set(conv.studentId, entry);
+      m.set(conv.studentId!, entry);
     }
     return m;
   }, [conversations]);
@@ -90,7 +68,7 @@ export default function ParentMessages() {
     },
     onSuccess: async (data) => {
       await qc.invalidateQueries({ queryKey: ["/api/conversations", PARENT_ID, PARENT_TYPE] });
-      const fresh = await fetch(`/api/conversations?userId=${PARENT_ID}&userType=${PARENT_TYPE}`).then(r => r.json()) as ConversationSummary[];
+      const fresh = await fetch(`/api/conversations?userId=${PARENT_ID}&userType=${PARENT_TYPE}`).then(r => r.json()) as Conversation[];
       const conv = fresh.find(c => c.id === data.id);
       if (conv) setActiveConv(conv);
     },
@@ -181,7 +159,7 @@ export default function ParentMessages() {
 /* ── Teacher conversation card ───────────────────────────────────── */
 
 function TeacherConvCard({ conv, colorIndex, onClick }: {
-  conv: ConversationSummary;
+  conv: Conversation;
   colorIndex: number;
   onClick: () => void;
 }) {
@@ -216,7 +194,7 @@ function TeacherConvCard({ conv, colorIndex, onClick }: {
           </div>
 
           <div className="flex items-center gap-1 mt-0.5">
-            <span className="text-[11px] text-muted-foreground">{t("messages.re_student", { name: conv.studentName })}</span>
+            <span className="text-[11px] text-muted-foreground">{t("messages.re_student", { name: conv.studentName! })}</span>
             {otherParents.length > 0 && (
               <>
                 <span className="text-[11px] text-muted-foreground">·</span>
@@ -245,7 +223,7 @@ function TeacherConvCard({ conv, colorIndex, onClick }: {
 /* ── Admin conversation card ─────────────────────────────────────── */
 
 function AdminConvCard({ conv, onClick }: {
-  conv: ConversationSummary;
+  conv: Conversation;
   colorIndex: number;
   onClick: () => void;
 }) {
@@ -274,7 +252,7 @@ function AdminConvCard({ conv, onClick }: {
           </div>
 
           <div className="flex items-center gap-1 mt-0.5">
-            <span className="text-[11px] text-muted-foreground">{t("messages.re_student", { name: conv.studentName })}</span>
+            <span className="text-[11px] text-muted-foreground">{t("messages.re_student", { name: conv.studentName! })}</span>
             {otherParents.length > 0 && (
               <>
                 <span className="text-[11px] text-muted-foreground">·</span>
@@ -345,7 +323,7 @@ function InitiateAdminCard({ studentName, isPending, onClick }: {
 /* ── Shared conversation view (teacher OR admin group) ───────────── */
 
 function ConversationView({ conversation, senderId, senderType, onBack }: {
-  conversation: ConversationSummary;
+  conversation: Conversation;
   senderId: number;
   senderType: string;
   onBack: () => void;
@@ -363,7 +341,7 @@ function ConversationView({ conversation, senderId, senderType, onBack }: {
     : (staffParticipants[0]?.name ?? t("messages.role_lead_teacher"));
 
   const headerSub = [
-    t("messages.re_student", { name: conversation.studentName }),
+    t("messages.re_student", { name: conversation.studentName! }),
     ...otherParents.map((p) => p.name.split(" ")[0]),
   ].join(" · ");
 
@@ -375,7 +353,7 @@ function ConversationView({ conversation, senderId, senderType, onBack }: {
         { method: "PATCH" },
       );
       const res = await fetch(`/api/conversations/${conversation.id}/messages`);
-      return res.json() as Promise<ConvMessage[]>;
+      return res.json() as Promise<ConversationMessage[]>;
     },
     refetchInterval: 5000,
   });

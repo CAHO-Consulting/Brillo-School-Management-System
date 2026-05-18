@@ -5,6 +5,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { FileText, Search } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
+import type { Document } from "@workspace/api-client-react";
+
+type AdminDocument = Document & { studentName?: string | null };
 
 function docStatus(expirationDate: string | null): string {
   if (!expirationDate) return "valid";
@@ -25,17 +28,17 @@ export default function AdminDocuments() {
     queryKey: ["/api/documents"],
     queryFn: async () => {
       const res = await fetch("/api/documents");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<AdminDocument[]>;
     },
   });
 
   const filtered = (documents ?? [])
-    .filter((d: any) => {
-      if (filter === "expiring") return docStatus(d.expirationDate) === "expiring_soon";
-      if (filter === "expired") return docStatus(d.expirationDate) === "expired";
+    .filter((d) => {
+      if (filter === "expiring") return docStatus(d.expirationDate ?? null) === "expiring_soon";
+      if (filter === "expired") return docStatus(d.expirationDate ?? null) === "expired";
       return true;
     })
-    .filter((d: any) =>
+    .filter((d) =>
       `${d.studentName ?? ""} ${d.documentType} ${d.fileName}`.toLowerCase().includes(search.toLowerCase())
     );
 
@@ -87,8 +90,8 @@ export default function AdminDocuments() {
           </div>
         ) : filtered.length > 0 ? (
           <div className="space-y-2">
-            {filtered.map((doc: any) => {
-              const status = docStatus(doc.expirationDate);
+            {filtered.map((doc) => {
+              const status = docStatus(doc.expirationDate ?? null);
               return (
                 <div key={doc.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                   <div className="flex items-start gap-3">

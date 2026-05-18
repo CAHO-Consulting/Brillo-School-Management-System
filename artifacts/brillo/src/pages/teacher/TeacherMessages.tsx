@@ -5,6 +5,7 @@ import { Send, ShieldCheck, GraduationCap } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
+import type { Conversation, ConversationMessage } from "@workspace/api-client-react";
 
 /* ── Staff config ─────────────────────────────────────────────────── */
 const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
@@ -12,31 +13,6 @@ const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
 // The one lead teacher in the demo school (Priya Sharma)
 const LEAD_TEACHER_ID = 3;
 const LEAD_TEACHER_NAME = "Priya Sharma";
-
-/* ── Types ─────────────────────────────────────────────────────────── */
-
-type Participant = { id: number; type: string; name: string };
-
-type ConversationSummary = {
-  id: number;
-  studentId: number | null;
-  studentName: string | null;
-  staffGroup: string;
-  lastMessage: string | null;
-  lastMessageAt: string;
-  unreadCount: number;
-  participants: Participant[];
-};
-
-type ConvMessage = {
-  id: number;
-  conversationId: number;
-  senderId: number;
-  senderType: string;
-  senderName: string;
-  content: string;
-  sentAt: string;
-};
 
 /* ── Main page ────────────────────────────────────────────────────── */
 
@@ -46,14 +22,14 @@ export default function TeacherMessages() {
   const staffId = STAFF_IDS[role] ?? 3;
   const isElevatedTeacher = role === "elevated_teacher";
 
-  const [activeConv, setActiveConv] = useState<ConversationSummary | null>(null);
+  const [activeConv, setActiveConv] = useState<Conversation | null>(null);
   const qc = useQueryClient();
 
   const { data: conversations = [], isLoading } = useQuery({
     queryKey: ["/api/conversations", staffId, "staff"],
     queryFn: async () => {
       const res = await fetch(`/api/conversations?userId=${staffId}&userType=staff`);
-      return res.json() as Promise<ConversationSummary[]>;
+      return res.json() as Promise<Conversation[]>;
     },
     refetchInterval: 10000,
   });
@@ -67,7 +43,7 @@ export default function TeacherMessages() {
   // For regular teacher: the one direct conv with the lead teacher (if any)
   const staffDirectConv = staffDirectConvs[0] ?? null;
 
-  function openConversation(conv: ConversationSummary) {
+  function openConversation(conv: Conversation) {
     setActiveConv(conv);
   }
 
@@ -84,7 +60,7 @@ export default function TeacherMessages() {
     },
     onSuccess: async (data) => {
       await qc.invalidateQueries({ queryKey: ["/api/conversations", staffId, "staff"] });
-      const fresh = await fetch(`/api/conversations?userId=${staffId}&userType=staff`).then((r) => r.json()) as ConversationSummary[];
+      const fresh = await fetch(`/api/conversations?userId=${staffId}&userType=staff`).then((r) => r.json()) as Conversation[];
       const conv = fresh.find((c) => c.id === data.id);
       if (conv) setActiveConv(conv);
     },
@@ -104,7 +80,7 @@ export default function TeacherMessages() {
     },
     onSuccess: async (data) => {
       await qc.invalidateQueries({ queryKey: ["/api/conversations", staffId, "staff"] });
-      const fresh = await fetch(`/api/conversations?userId=${staffId}&userType=staff`).then((r) => r.json()) as ConversationSummary[];
+      const fresh = await fetch(`/api/conversations?userId=${staffId}&userType=staff`).then((r) => r.json()) as Conversation[];
       const conv = fresh.find((c) => c.id === data.id);
       if (conv) setActiveConv(conv);
     },
@@ -217,7 +193,7 @@ export default function TeacherMessages() {
 /* ── Colleague: existing direct (1-to-1) card ──────────────────────── */
 
 function ColleagueDirectCard({ conv, displayName, sublabel, onClick }: {
-  conv: ConversationSummary;
+  conv: Conversation;
   displayName: string;
   sublabel: string;
   onClick: () => void;
@@ -259,7 +235,7 @@ function ColleagueDirectCard({ conv, displayName, sublabel, onClick }: {
 /* ── Colleague: existing admin group card ──────────────────────────── */
 
 function ColleagueAdminCard({ conv, onClick }: {
-  conv: ConversationSummary;
+  conv: Conversation;
   onClick: () => void;
 }) {
   const { t } = useI18n();
@@ -345,7 +321,7 @@ function InitiateColleagueCard({ label, sublabel, hint, icon, isPending, onClick
 /* ── Shared conversation view ──────────────────────────────────────── */
 
 function ConversationView({ conversation, senderId, senderType, isElevatedTeacher, onBack }: {
-  conversation: ConversationSummary;
+  conversation: Conversation;
   senderId: number;
   senderType: string;
   isElevatedTeacher?: boolean;
@@ -376,7 +352,7 @@ function ConversationView({ conversation, senderId, senderType, isElevatedTeache
     queryFn: async () => {
       await fetch(`/api/conversations/${conversation.id}/read?userId=${senderId}&userType=${senderType}`, { method: "PATCH" });
       const res = await fetch(`/api/conversations/${conversation.id}/messages`);
-      return res.json() as Promise<ConvMessage[]>;
+      return res.json() as Promise<ConversationMessage[]>;
     },
     refetchInterval: 5000,
   });

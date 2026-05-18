@@ -847,6 +847,170 @@ paths:
               schema:
                 $ref: "#/components/schemas/SchoolSettings"
 
+  /conversations:
+    get:
+      operationId: listConversations
+      tags: [messages]
+      summary: List conversations for a user
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: userType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [staff, parent]
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+    post:
+      operationId: createConversation
+      tags: [messages]
+      summary: Create or find a conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                staffId:
+                  type: integer
+                studentId:
+                  type: integer
+                  nullable: true
+                targetStaffId:
+                  type: integer
+                  nullable: true
+              required:
+                - staffId
+      responses:
+        "200":
+          description: Conversation id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  existing:
+                    type: boolean
+                required:
+                  - id
+                  - existing
+
+  /conversations/{id}/messages:
+    get:
+      operationId: getConversationMessages
+      tags: [messages]
+      summary: Get messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConversationMessage"
+    post:
+      operationId: sendConversationMessage
+      tags: [messages]
+      summary: Send a message in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                senderId:
+                  type: integer
+                senderType:
+                  type: string
+                  enum: [staff, parent]
+                content:
+                  type: string
+              required:
+                - senderId
+                - senderType
+                - content
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationMessage"
+
+  /conversations/{id}/read:
+    patch:
+      operationId: markConversationRead
+      tags: [messages]
+      summary: Mark a conversation as read for a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: userType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [staff, parent]
+      responses:
+        "200":
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /admin/students:
+    get:
+      operationId: listAdminStudents
+      tags: [students]
+      summary: List students with parents (admin messaging view)
+      responses:
+        "200":
+          description: Students with parents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudentWithParents"
+
   /parents:
     get:
       operationId: listParents
@@ -1871,3 +2035,110 @@ components:
         paymentReference:
           type: string
           nullable: true
+
+    ConversationParticipant:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          nullable: true
+      required:
+        - id
+        - type
+        - name
+
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+          nullable: true
+        studentName:
+          type: string
+          nullable: true
+        staffGroup:
+          type: string
+          nullable: true
+        lastMessage:
+          type: string
+          nullable: true
+        lastMessageAt:
+          type: string
+        unreadCount:
+          type: integer
+        participants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationParticipant"
+      required:
+        - id
+        - lastMessageAt
+        - unreadCount
+        - participants
+
+    ConversationMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        senderId:
+          type: integer
+        senderType:
+          type: string
+        senderName:
+          type: string
+        content:
+          type: string
+        sentAt:
+          type: string
+      required:
+        - id
+        - conversationId
+        - senderId
+        - senderType
+        - senderName
+        - content
+        - sentAt
+
+    StudentWithParents:
+      type: object
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        classroomName:
+          type: string
+          nullable: true
+        parents:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              firstName:
+                type: string
+              lastName:
+                type: string
+            required:
+              - id
+              - firstName
+              - lastName
+      required:
+        - id
+        - firstName
+        - lastName
+        - parents

@@ -6,13 +6,14 @@ import { toast } from "@/hooks/use-toast";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 import { Plus, X, Check, Pencil } from "lucide-react";
+import { BillingPlanCycle } from "@workspace/api-client-react";
+import type { Invoice, BillingPlan, FeePlan, FeePlanFeeType } from "@workspace/api-client-react";
 
 /* ── Cycle metadata ────────────────────────────────────────────── */
 
-const CYCLES = ["weekly", "biweekly", "monthly", "every6months", "annually"] as const;
-type Cycle = typeof CYCLES[number];
+const CYCLES = Object.values(BillingPlanCycle);
 
-const CYCLE_COLORS: Record<Cycle, string> = {
+const CYCLE_COLORS: Record<BillingPlanCycle, string> = {
   weekly:       "bg-blue-100 text-blue-700 border-blue-200",
   biweekly:     "bg-violet-100 text-violet-700 border-violet-200",
   monthly:      "bg-emerald-100 text-emerald-700 border-emerald-200",
@@ -74,7 +75,7 @@ function InvoicesTab() {
     queryFn: async () => {
       const url = statusFilter ? `/api/invoices?status=${statusFilter}` : "/api/invoices";
       const res = await fetch(url);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Invoice[]>;
     },
   });
 
@@ -95,8 +96,8 @@ function InvoicesTab() {
   });
 
   const totals = {
-    due:     (invoices ?? []).filter((i: any) => i.status === "due").reduce((s: number, i: any) => s + i.totalCents, 0),
-    overdue: (invoices ?? []).filter((i: any) => i.status === "overdue").reduce((s: number, i: any) => s + i.totalCents, 0),
+    due:     (invoices ?? []).filter((i) => i.status === "due").reduce((s, i) => s + i.totalCents, 0),
+    overdue: (invoices ?? []).filter((i) => i.status === "overdue").reduce((s, i) => s + i.totalCents, 0),
   };
 
   const STATUSES = ["", "due", "overdue", "paid", "void"];
@@ -146,7 +147,7 @@ function InvoicesTab() {
           </div>
         ) : invoices && invoices.length > 0 ? (
           <div className="space-y-3 pb-24">
-            {invoices.map((inv: any) => (
+            {invoices.map((inv) => (
               <div key={inv.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex-1 min-w-0">
@@ -195,7 +196,7 @@ function PlansTab() {
     queryKey: ["/api/billing-plans"],
     queryFn: async () => {
       const res = await fetch("/api/billing-plans");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<BillingPlan[]>;
     },
   });
 
@@ -214,7 +215,7 @@ function PlansTab() {
           </div>
         ) : plans && plans.length > 0 ? (
           <div className="space-y-3">
-            {plans.map((plan: any) => (
+            {plans.map((plan) => (
               <PlanCard key={plan.id} plan={plan} cycleLabel={cycleLabel} onEdit={() => setEditingPlan(plan)} />
             ))}
           </div>
@@ -250,9 +251,9 @@ function PlansTab() {
 
 /* ── Plan card ─────────────────────────────────────────────────── */
 
-function PlanCard({ plan, cycleLabel, onEdit }: { plan: any; cycleLabel: (c: string) => string; onEdit: () => void }) {
+function PlanCard({ plan, cycleLabel, onEdit }: { plan: BillingPlan; cycleLabel: (c: BillingPlanCycle) => string; onEdit: () => void }) {
   const { t } = useI18n();
-  const cycle = plan.cycle as Cycle;
+  const cycle = plan.cycle;
   const colorCls = CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
 
   return (
@@ -299,14 +300,14 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   );
 }
 
-function BillingPlanSheet({ plan, onClose }: { plan?: any; onClose: () => void }) {
+function BillingPlanSheet({ plan, onClose }: { plan?: BillingPlan; onClose: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const isEdit = !!plan;
 
   const [name, setName] = useState(plan?.name ?? "");
   const [rateDollars, setRateDollars] = useState(plan ? String(plan.rateCents / 100) : "");
-  const [cycle, setCycle] = useState<Cycle>((plan?.cycle as Cycle) ?? "monthly");
+  const [cycle, setCycle] = useState<BillingPlanCycle>(plan?.cycle ?? "monthly");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -480,7 +481,7 @@ function FeesTab() {
     queryKey: ["/api/fee-plans"],
     queryFn: async () => {
       const res = await fetch("/api/fee-plans");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<FeePlan[]>;
     },
   });
 
@@ -504,7 +505,7 @@ function FeesTab() {
           </div>
         ) : fees && fees.length > 0 ? (
           <div className="space-y-3">
-            {fees.map((fee: any) => (
+            {fees.map((fee) => (
               <FeeCard
                 key={fee.id}
                 fee={fee}
@@ -546,8 +547,8 @@ function FeeCard({
   feeTypeLabel,
   cycleLabel,
 }: {
-  fee: any;
-  feeTypeLabel: (t: string) => string;
+  fee: FeePlan;
+  feeTypeLabel: (t: FeePlanFeeType) => string;
   cycleLabel: (c: string | null) => string | null;
 }) {
   const colorCls = FEE_TYPE_COLORS[fee.feeType] ?? "bg-muted text-muted-foreground border-border";
@@ -584,7 +585,7 @@ function NewFeeSheet({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [amountDollars, setAmountDollars] = useState("");
   const [feeType, setFeeType] = useState<"one_time" | "recurring">("one_time");
-  const [recurrenceCycle, setRecurrenceCycle] = useState<Cycle>("monthly");
+  const [recurrenceCycle, setRecurrenceCycle] = useState<BillingPlanCycle>("monthly");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {

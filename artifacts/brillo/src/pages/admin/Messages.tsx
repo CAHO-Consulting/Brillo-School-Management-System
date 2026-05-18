@@ -9,62 +9,10 @@ import { FAB } from "@/components/FAB";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
+import type { Classroom, StaffMember, Announcement, Conversation, ConversationMessage, ConversationParticipant, StudentWithParents } from "@workspace/api-client-react";
 
 const ADMIN_IDS: Record<string, number> = { admin: 5, super_admin: 6 };
 const ADMIN_TYPE = "staff";
-
-/* ── Types ─────────────────────────────────────────────────────────── */
-
-type StudentWithParents = {
-  id: number;
-  firstName: string;
-  lastName: string;
-  classroomName: string | null;
-  parents: { id: number; firstName: string; lastName: string }[];
-};
-
-type Participant = { id: number; type: string; name: string; role?: string | null };
-
-type ConversationSummary = {
-  id: number;
-  studentId: number | null;
-  studentName: string | null;
-  staffGroup?: string;
-  lastMessage: string | null;
-  lastMessageAt: string;
-  unreadCount: number;
-  participants: Participant[];
-};
-
-type ConvMessage = {
-  id: number;
-  conversationId: number;
-  senderId: number;
-  senderType: string;
-  senderName: string;
-  content: string;
-  sentAt: string;
-};
-
-type StaffMember = {
-  id: number;
-  firstName: string;
-  lastName: string;
-  role: string;
-  classroomName: string | null;
-};
-
-
-type Announcement = {
-  id: number;
-  staffName: string;
-  target: string;
-  classroomId: number | null;
-  content: string;
-  sentAt: string;
-};
-
-type Classroom = { id: number; name: string };
 
 type Tab = "families" | "staff" | "announcements";
 
@@ -111,7 +59,7 @@ export default function AdminMessages() {
   const [tab, setTab] = useState<Tab>("families");
   const [composingAnnouncement, setComposingAnnouncement] = useState(false);
 
-  const [activeConv, setActiveConv] = useState<ConversationSummary | null>(null);
+  const [activeConv, setActiveConv] = useState<Conversation | null>(null);
   const qc = useQueryClient();
 
   const TABS: { key: Tab; labelKey: string; icon: React.ReactNode }[] = [
@@ -132,7 +80,7 @@ export default function AdminMessages() {
     },
     onSuccess: async (data) => {
       await qc.invalidateQueries({ queryKey: ["/api/conversations", adminId, ADMIN_TYPE] });
-      const fresh = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`).then((r) => r.json()) as ConversationSummary[];
+      const fresh = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`).then((r) => r.json()) as Conversation[];
       const conv = fresh.find((c) => c.id === data.id);
       if (conv) setActiveConv(conv);
     },
@@ -225,7 +173,7 @@ export default function AdminMessages() {
 
 function FamiliesTab({ adminId, onOpenConversation, onCreateConversation, isPending }: {
   adminId: number;
-  onOpenConversation: (conv: ConversationSummary) => void;
+  onOpenConversation: (conv: Conversation) => void;
   onCreateConversation: (studentId: number) => void;
   isPending: boolean;
 }) {
@@ -243,13 +191,13 @@ function FamiliesTab({ adminId, onOpenConversation, onCreateConversation, isPend
     queryKey: ["/api/conversations", adminId, ADMIN_TYPE],
     queryFn: async () => {
       const res = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`);
-      return res.json() as Promise<ConversationSummary[]>;
+      return res.json() as Promise<Conversation[]>;
     },
     refetchInterval: 15_000,
   });
 
   const convByStudent = useMemo(() => {
-    const m = new Map<number, ConversationSummary>();
+    const m = new Map<number, Conversation>();
     conversations?.forEach((c) => { if (c.studentId != null) m.set(c.studentId, c); });
     return m;
   }, [conversations]);
@@ -342,7 +290,7 @@ function FamiliesTab({ adminId, onOpenConversation, onCreateConversation, isPend
 function StaffTab({ adminId, selfId, onOpenConversation }: {
   adminId: number;
   selfId: number;
-  onOpenConversation: (conv: ConversationSummary) => void;
+  onOpenConversation: (conv: Conversation) => void;
 }) {
   const { t } = useI18n();
   const qc = useQueryClient();
@@ -359,7 +307,7 @@ function StaffTab({ adminId, selfId, onOpenConversation }: {
     queryKey: ["/api/conversations", adminId, ADMIN_TYPE],
     queryFn: async () => {
       const res = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`);
-      return res.json() as Promise<ConversationSummary[]>;
+      return res.json() as Promise<Conversation[]>;
     },
     refetchInterval: 15_000,
   });
@@ -368,7 +316,7 @@ function StaffTab({ adminId, selfId, onOpenConversation }: {
   // • staff_admin conv → key is the non-admin teacher/lead-teacher
   // • staff_direct conv → key is the other non-self participant
   const convByStaffId = useMemo(() => {
-    const m = new Map<number, ConversationSummary>();
+    const m = new Map<number, Conversation>();
     const adminIdSet = new Set(Object.values(ADMIN_IDS));
     for (const conv of allConvs ?? []) {
       if (conv.staffGroup === "staff_admin") {
@@ -400,7 +348,7 @@ function StaffTab({ adminId, selfId, onOpenConversation }: {
     },
     onSuccess: async (data) => {
       await qc.invalidateQueries({ queryKey: ["/api/conversations", adminId, ADMIN_TYPE] });
-      const fresh = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`).then((r) => r.json()) as ConversationSummary[];
+      const fresh = await fetch(`/api/conversations?userId=${adminId}&userType=${ADMIN_TYPE}`).then((r) => r.json()) as Conversation[];
       const conv = fresh.find((c) => c.id === data.id);
       if (conv) onOpenConversation(conv);
     },
@@ -505,7 +453,7 @@ function AnnouncementsTab() {
   return (
     <div className="space-y-3">
       {announcements.map((ann) => {
-        const label = targetLabel(ann.target, ann.classroomId, classrooms ?? [], t);
+        const label = targetLabel(ann.target, ann.classroomId ?? null, classrooms ?? [], t);
         const color = targetColor(ann.target);
         return (
           <div key={ann.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
@@ -629,7 +577,7 @@ function ComposeAnnouncementSheet({ staffId, onDone }: { staffId: number; onDone
 /* ── Group conversation view (admin ↔ student's parents OR staff) ──────── */
 
 function AdminConversationView({ conversation, senderId, senderType, onBack }: {
-  conversation: ConversationSummary;
+  conversation: Conversation;
   senderId: number;
   senderType: string;
   onBack: () => void;
@@ -676,7 +624,7 @@ function AdminConversationView({ conversation, senderId, senderType, onBack }: {
         { method: "PATCH" },
       );
       const res = await fetch(`/api/conversations/${conversation.id}/messages`);
-      return res.json() as Promise<ConvMessage[]>;
+      return res.json() as Promise<ConversationMessage[]>;
     },
     refetchInterval: 5000,
   });

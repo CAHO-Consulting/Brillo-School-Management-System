@@ -620,6 +620,48 @@ export interface UpdateSchoolSettingsBody {
   paymentReference?: string | null;
 }
 
+export interface ConversationParticipant {
+  id: number;
+  type: string;
+  name: string;
+  role?: string | null;
+}
+
+export interface Conversation {
+  id: number;
+  studentId?: number | null;
+  studentName?: string | null;
+  staffGroup?: string | null;
+  lastMessage?: string | null;
+  lastMessageAt: string;
+  unreadCount: number;
+  participants: ConversationParticipant[];
+}
+
+export interface ConversationMessage {
+  id: number;
+  conversationId: number;
+  senderId: number;
+  senderType: string;
+  senderName: string;
+  content: string;
+  sentAt: string;
+}
+
+export type StudentWithParentsParentsItem = {
+  id: number;
+  firstName: string;
+  lastName: string;
+};
+
+export interface StudentWithParents {
+  id: number;
+  firstName: string;
+  lastName: string;
+  classroomName?: string | null;
+  parents: StudentWithParentsParentsItem[];
+}
+
 export type ListStudentsParams = {
   classroom_id?: number;
   status?: ListStudentsStatus;
@@ -680,3 +722,54 @@ export const GetMessageThreadUserType = {
 export type ListAnnouncementsParams = {
   target?: string;
 };
+
+export type ListConversationsParams = {
+  userId: number;
+  userType: ListConversationsUserType;
+};
+
+export type ListConversationsUserType =
+  (typeof ListConversationsUserType)[keyof typeof ListConversationsUserType];
+
+export const ListConversationsUserType = {
+  staff: "staff",
+  parent: "parent",
+} as const;
+
+export type CreateConversationBody = {
+  staffId: number;
+  studentId?: number | null;
+  targetStaffId?: number | null;
+};
+
+export type CreateConversation200 = {
+  id: number;
+  existing: boolean;
+};
+
+export type SendConversationMessageBodySenderType =
+  (typeof SendConversationMessageBodySenderType)[keyof typeof SendConversationMessageBodySenderType];
+
+export const SendConversationMessageBodySenderType = {
+  staff: "staff",
+  parent: "parent",
+} as const;
+
+export type SendConversationMessageBody = {
+  senderId: number;
+  senderType: SendConversationMessageBodySenderType;
+  content: string;
+};
+
+export type MarkConversationReadParams = {
+  userId: number;
+  userType: MarkConversationReadUserType;
+};
+
+export type MarkConversationReadUserType =
+  (typeof MarkConversationReadUserType)[keyof typeof MarkConversationReadUserType];
+
+export const MarkConversationReadUserType = {
+  staff: "staff",
+  parent: "parent",
+} as const;
