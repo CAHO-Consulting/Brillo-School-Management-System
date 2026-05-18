@@ -7,6 +7,25 @@ import { EmptyState } from "@/components/EmptyState";
 import { Search, ChevronRight, Plus, Trash2, FileText, UserCheck, X, UserPlus, Mail, Phone, Check, ArrowLeft, Pencil } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
+import type {
+  Student,
+  StudentProfile,
+  Parent,
+  AuthorizedPickup,
+  BillingPlan,
+  Invoice,
+  InvoiceLineItem,
+  FeePlan,
+  Document,
+  ActivityPost,
+  Classroom,
+  CreateStudentBody,
+  AddParentBody,
+} from "@workspace/api-client-react";
+
+// Fields present in DB/API response but not yet in the OpenAPI spec
+type StudentListItem = Student & { allergies?: string | null; medicalNotes?: string | null };
+type AuthorizedPickupExtended = AuthorizedPickup & { idFileName?: string | null };
 
 /* ─────────────────────────────── List view ──────────────────────── */
 
@@ -14,7 +33,7 @@ export default function AdminStudents() {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [classroomFilter, setClassroomFilter] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<StudentListItem | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
 
   const { data: students, isLoading } = useQuery({
@@ -22,7 +41,7 @@ export default function AdminStudents() {
     queryFn: async () => {
       const url = classroomFilter ? `/api/students?classroomId=${classroomFilter}` : "/api/students";
       const res = await fetch(url);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<StudentListItem[]>;
     },
   });
 
@@ -30,11 +49,11 @@ export default function AdminStudents() {
     queryKey: ["/api/classrooms"],
     queryFn: async () => {
       const res = await fetch("/api/classrooms");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Classroom[]>;
     },
   });
 
-  const filtered = (students ?? []).filter((s: any) =>
+  const filtered = (students ?? []).filter((s: StudentListItem) =>
     `${s.firstName} ${s.lastName}`.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -70,7 +89,7 @@ export default function AdminStudents() {
             >
               {t("students.all")}
             </button>
-            {classrooms.map((c: any) => (
+            {classrooms.map((c: Classroom) => (
               <button
                 key={c.id}
                 onClick={() => setClassroomFilter(String(c.id))}
@@ -98,7 +117,7 @@ export default function AdminStudents() {
           </div>
         ) : filtered.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {filtered.map((s: any, i: number) => (
+            {filtered.map((s: StudentListItem, i: number) => (
               <button
                 key={s.id}
                 onClick={() => setSelectedStudent(s)}
@@ -153,7 +172,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   );
 }
 
-function NewStudentSheet({ classrooms, onClose }: { classrooms: any[]; onClose: () => void }) {
+function NewStudentSheet({ classrooms, onClose }: { classrooms: Classroom[]; onClose: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [firstName, setFirstName] = useState("");
@@ -170,7 +189,7 @@ function NewStudentSheet({ classrooms, onClose }: { classrooms: any[]; onClose: 
   }, [onClose]);
 
   const mutation = useMutation({
-    mutationFn: async (body: any) => {
+    mutationFn: async (body: CreateStudentBody) => {
       const res = await fetch("/api/students", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -263,7 +282,7 @@ function NewStudentSheet({ classrooms, onClose }: { classrooms: any[]; onClose: 
               className="w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
             >
               <option value="">—</option>
-              {classrooms.map((c: any) => (
+              {classrooms.map((c: Classroom) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -304,7 +323,7 @@ function NewStudentSheet({ classrooms, onClose }: { classrooms: any[]; onClose: 
 
 type ProfileTab = "info" | "billing" | "docs" | "activity";
 
-function StudentDetail({ student, onBack }: { student: any; onBack: () => void }) {
+function StudentDetail({ student, onBack }: { student: StudentListItem; onBack: () => void }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<ProfileTab>("info");
 
@@ -312,7 +331,7 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
     queryKey: ["/api/students/detail", student.id],
     queryFn: async () => {
       const res = await fetch(`/api/students/${student.id}`);
-      return res.json() as Promise<any>;
+      return res.json() as Promise<StudentProfile>;
     },
   });
 
@@ -384,8 +403,8 @@ function StudentDetail({ student, onBack }: { student: any; onBack: () => void }
 /* ── Info tab ─────────────────────────────────────────────────────── */
 
 function InfoTab({ profile, student, studentId, isLoading }: {
-  profile: any;
-  student: any;
+  profile: StudentProfile | undefined;
+  student: StudentListItem;
   studentId: number;
   isLoading: boolean;
 }) {
@@ -446,7 +465,7 @@ function InfoTab({ profile, student, studentId, isLoading }: {
 
 function ParentsSection({ studentId, parents, onAdd }: {
   studentId: number;
-  parents: any[];
+  parents: Parent[];
   onAdd: () => void;
 }) {
   const { t } = useI18n();
@@ -491,7 +510,7 @@ function ParentsSection({ studentId, parents, onAdd }: {
         </div>
       ) : (
         <div className="space-y-2">
-          {parents.map((p: any, i: number) => (
+          {parents.map((p: Parent, i: number) => (
             <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3">
               <div className="flex items-start gap-3">
                 <Avatar firstName={p.firstName} lastName={p.lastName} size="sm" colorIndex={i + 2} />
@@ -559,7 +578,7 @@ function AddParentSheet({ studentId, onClose }: { studentId: number; onClose: ()
   }, [onClose]);
 
   const mutation = useMutation({
-    mutationFn: async (body: any) => {
+    mutationFn: async (body: AddParentBody) => {
       const res = await fetch(`/api/students/${studentId}/parents`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -694,7 +713,7 @@ function AuthorizedPickupsSection({
 }: {
   studentId: number;
   studentName: string;
-  pickups: any[];
+  pickups: AuthorizedPickupExtended[];
 }) {
   const { t } = useI18n();
   const qc = useQueryClient();
@@ -726,7 +745,7 @@ function AuthorizedPickupsSection({
       setShowForm(false);
       invalidate();
     },
-    onError: (e: any) => {
+    onError: (e: Error) => {
       if (e?.message !== "validation") toast({ title: t("profile.pickup_add_failed"), variant: "destructive" });
     },
   });
@@ -816,7 +835,7 @@ function AuthorizedPickupsSection({
         </div>
       ) : (
         <div className="space-y-2">
-          {pickups.map((p: any) => (
+          {pickups.map((p: AuthorizedPickupExtended) => (
             <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-secondary/15 flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4 text-secondary" />
@@ -865,11 +884,11 @@ interface InvCustomLine { id: number; description: string; amountCents: number; 
 
 /* ── Billing tab ──────────────────────────────────────────────────── */
 
-function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan: any | null }) {
+function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan: BillingPlan | null }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const [showGenerate, setShowGenerate] = useState(false);
-  const [editingInvoice, setEditingInvoice] = useState<any | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("due");
   const [showChangePlan, setShowChangePlan] = useState(false);
 
@@ -877,13 +896,13 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
     queryKey: ["/api/students/invoices", studentId],
     queryFn: async () => {
       const res = await fetch(`/api/students/${studentId}/invoices`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Invoice[]>;
     },
   });
 
   const all = invoices ?? [];
-  const dueCents     = all.filter((i) => i.status === "due").reduce((s: number, i: any) => s + i.totalCents, 0);
-  const overdueCents = all.filter((i) => i.status === "overdue").reduce((s: number, i: any) => s + i.totalCents, 0);
+  const dueCents     = all.filter((i) => i.status === "due").reduce((s: number, i: Invoice) => s + i.totalCents, 0);
+  const overdueCents = all.filter((i) => i.status === "overdue").reduce((s: number, i: Invoice) => s + i.totalCents, 0);
   const filtered     = statusFilter === "" ? all : all.filter((i) => i.status === statusFilter);
 
   const markPaid = useMutation({
@@ -999,7 +1018,7 @@ function BillingTab({ studentId, billingPlan }: { studentId: number; billingPlan
           </div>
         ) : filtered.length > 0 ? (
           <div className="space-y-2">
-            {filtered.map((inv: any) => (
+            {filtered.map((inv: Invoice) => (
               <div key={inv.id} className="bg-card border border-card-border rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
@@ -1083,7 +1102,7 @@ function ChangePlanSheet({ studentId, onClose, onAssigned }: {
 
   const { data: plans, isLoading } = useQuery({
     queryKey: ["/api/billing-plans"],
-    queryFn: async () => (await fetch("/api/billing-plans")).json() as Promise<any[]>,
+    queryFn: async () => (await fetch("/api/billing-plans")).json() as Promise<BillingPlan[]>,
   });
 
   useEffect(() => {
@@ -1134,7 +1153,7 @@ function ChangePlanSheet({ studentId, onClose, onAssigned }: {
             </div>
           ) : (
             <div className="space-y-2">
-              {(plans ?? []).map((plan: any) => {
+              {(plans ?? []).map((plan: BillingPlan) => {
                 const cycle = plan.cycle as keyof typeof INV_CYCLE_COLORS;
                 const colorCls = INV_CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
                 const isSelected = selectedId === plan.id;
@@ -1154,12 +1173,12 @@ function ChangePlanSheet({ studentId, onClose, onAssigned }: {
                         <div className="text-sm font-semibold text-foreground">{plan.name}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">
                           {fmtCurrency(plan.rateCents)}
-                          <span className="ml-1">{t(`billing.cycle.${cycle}` as any)}</span>
+                          <span className="ml-1">{t(`billing.cycle.${cycle}`)}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${colorCls}`}>
-                          {t(`billing.cycle.${cycle}` as any)}
+                          {t(`billing.cycle.${cycle}`)}
                         </span>
                         {isSelected && <Check className="w-4 h-4 text-primary" />}
                       </div>
@@ -1202,7 +1221,7 @@ function DocsTab({ studentId }: { studentId: number }) {
     queryKey: ["/api/students/documents", studentId],
     queryFn: async () => {
       const res = await fetch(`/api/students/${studentId}/documents`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Document[]>;
     },
   });
 
@@ -1226,8 +1245,8 @@ function DocsTab({ studentId }: { studentId: number }) {
 
   return (
     <div className="space-y-2">
-      {docs.map((doc: any) => {
-        const status = docStatus(doc.expirationDate);
+      {docs.map((doc: Document) => {
+        const status = docStatus(doc.expirationDate ?? null);
         return (
           <div key={doc.id} className="bg-card border border-card-border rounded-2xl p-4 flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
@@ -1241,7 +1260,7 @@ function DocsTab({ studentId }: { studentId: number }) {
               <div className="text-xs text-muted-foreground mt-0.5">{doc.fileName}</div>
               <div className="text-xs text-muted-foreground">
                 {t("docs.uploaded")}: {fmtDate(doc.uploadDate)}
-                {doc.expirationDate && <> · {t("docs.expires")}: {fmtDate(doc.expirationDate)}</>}
+                {doc.expirationDate && <> · {t("docs.expires")}: {fmtDate(doc.expirationDate ?? null)}</>}
               </div>
             </div>
           </div>
@@ -1260,7 +1279,7 @@ function ActivityTab({ studentId }: { studentId: number }) {
     queryKey: ["/api/students/activity", studentId],
     queryFn: async () => {
       const res = await fetch(`/api/students/${studentId}/activity`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ActivityPost[]>;
     },
   });
 
@@ -1284,7 +1303,7 @@ function ActivityTab({ studentId }: { studentId: number }) {
 
   return (
     <div className="space-y-3">
-      {posts.map((post: any, i: number) => (
+      {posts.map((post: ActivityPost, i: number) => (
         <div key={post.id} className="bg-card border border-card-border rounded-2xl p-4 space-y-2">
           <div className="flex items-center gap-2">
             <Avatar firstName={post.staffName?.split(" ")[0] ?? "?"} lastName={post.staffName?.split(" ")[1] ?? ""} size="sm" colorIndex={i + 5} />
@@ -1379,27 +1398,27 @@ function StudentGenInvoiceSheet({ studentId, onClose, onCreated }: {
   const { t } = useI18n();
   const TOTAL = 3;
   const [step, setStep] = useState(1);
-  const [selectedPlan, setSelectedPlan]   = useState<any | null>(null);
+  const [selectedPlan, setSelectedPlan]   = useState<BillingPlan | null>(null);
   const [addedFeeIds, setAddedFeeIds]     = useState<Set<number>>(new Set());
   const [customLines, setCustomLines]     = useState<InvCustomLine[]>([]);
   const [customDesc, setCustomDesc]       = useState("");
   const [customAmount, setCustomAmount]   = useState("");
   const [dueDate, setDueDate]             = useState(today());
 
-  const { data: plans }    = useQuery({ queryKey: ["/api/billing-plans"], queryFn: async () => (await fetch("/api/billing-plans")).json() as Promise<any[]> });
-  const { data: feePlans } = useQuery({ queryKey: ["/api/fee-plans"],     queryFn: async () => (await fetch("/api/fee-plans")).json()     as Promise<any[]> });
+  const { data: plans }    = useQuery({ queryKey: ["/api/billing-plans"], queryFn: async () => (await fetch("/api/billing-plans")).json() as Promise<BillingPlan[]> });
+  const { data: feePlans } = useQuery({ queryKey: ["/api/fee-plans"],     queryFn: async () => (await fetch("/api/fee-plans")).json()     as Promise<FeePlan[]> });
 
-  const selectedFees = (feePlans ?? []).filter((f: any) => addedFeeIds.has(f.id));
+  const selectedFees = (feePlans ?? []).filter((f: FeePlan) => addedFeeIds.has(f.id));
   const tuitionCents = selectedPlan?.rateCents ?? 0;
-  const feeCents     = selectedFees.reduce((s: number, f: any) => s + f.amountCents, 0);
+  const feeCents     = selectedFees.reduce((s: number, f: FeePlan) => s + f.amountCents, 0);
   const customCents  = customLines.reduce((s, l) => s + l.amountCents, 0);
   const totalCents   = tuitionCents + feeCents + customCents;
 
   const mutation = useMutation({
     mutationFn: async () => {
       const additionalLineItems = [
-        ...selectedFees.map((f: any) => ({ description: f.name, amountCents: f.amountCents, lineType: "fee" as const })),
-        ...customLines.map((l)        => ({ description: l.description, amountCents: l.amountCents, lineType: "other" as const })),
+        ...selectedFees.map((f: FeePlan) => ({ description: f.name, amountCents: f.amountCents, lineType: "fee" as const })),
+        ...customLines.map((l)         => ({ description: l.description, amountCents: l.amountCents, lineType: "other" as const })),
       ];
       const res = await fetch("/api/invoices", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -1469,7 +1488,7 @@ function StudentGenInvoiceSheet({ studentId, onClose, onCreated }: {
 /* ── Edit Invoice Sheet ───────────────────────────────────────────── */
 
 function EditInvoiceSheet({ invoice, onClose, onSaved }: {
-  invoice: any; onClose: () => void; onSaved: () => void;
+  invoice: Invoice; onClose: () => void; onSaved: () => void;
 }) {
   const { t } = useI18n();
   const [dueDate, setDueDate] = useState<string>(invoice.dueDate ?? today());
@@ -1481,25 +1500,25 @@ function EditInvoiceSheet({ invoice, onClose, onSaved }: {
   const [tuitionCents, setTuitionCents]     = useState(0);
   const [linesLoaded, setLinesLoaded]       = useState(false);
 
-  const { data: feePlans } = useQuery({ queryKey: ["/api/fee-plans"], queryFn: async () => (await fetch("/api/fee-plans")).json() as Promise<any[]> });
+  const { data: feePlans } = useQuery({ queryKey: ["/api/fee-plans"], queryFn: async () => (await fetch("/api/fee-plans")).json() as Promise<FeePlan[]> });
 
   // Load existing line items
   useQuery({
     queryKey: ["/api/invoices/line-items", invoice.id],
     queryFn: async () => {
       const res = await fetch(`/api/invoices/${invoice.id}/line-items`);
-      const items = await res.json() as any[];
-      const tuition = items.find((li: any) => li.lineType === "tuition");
-      const others  = items.filter((li: any) => li.lineType !== "tuition");
+      const items = await res.json() as InvoiceLineItem[];
+      const tuition = items.find((li: InvoiceLineItem) => li.lineType === "tuition");
+      const others  = items.filter((li: InvoiceLineItem) => li.lineType !== "tuition");
       setTuitionCents(tuition?.amountCents ?? 0);
-      setExistingLines(others.map((li: any) => ({ id: li.id, description: li.description, amountCents: li.amountCents, lineType: li.lineType as "fee" | "other" })));
+      setExistingLines(others.map((li: InvoiceLineItem) => ({ id: li.id, description: li.description, amountCents: li.amountCents, lineType: li.lineType as "fee" | "other" })));
       setLinesLoaded(true);
       return items;
     },
   });
 
-  const selectedFees = (feePlans ?? []).filter((f: any) => addedFeeIds.has(f.id));
-  const feeCents     = selectedFees.reduce((s: number, f: any) => s + f.amountCents, 0);
+  const selectedFees = (feePlans ?? []).filter((f: FeePlan) => addedFeeIds.has(f.id));
+  const feeCents     = selectedFees.reduce((s: number, f: FeePlan) => s + f.amountCents, 0);
   const existCents   = existingLines.reduce((s, l) => s + l.amountCents, 0);
   const customCents  = customLines.reduce((s, l) => s + l.amountCents, 0);
   const totalCents   = tuitionCents + existCents + feeCents + customCents;
@@ -1508,7 +1527,7 @@ function EditInvoiceSheet({ invoice, onClose, onSaved }: {
     mutationFn: async () => {
       const additionalLineItems = [
         ...existingLines.map((l) => ({ description: l.description, amountCents: l.amountCents, lineType: l.lineType })),
-        ...selectedFees.map((f: any) => ({ description: f.name, amountCents: f.amountCents, lineType: "fee" as const })),
+        ...selectedFees.map((f: FeePlan) => ({ description: f.name, amountCents: f.amountCents, lineType: "fee" as const })),
         ...customLines.map((l)        => ({ description: l.description, amountCents: l.amountCents, lineType: l.lineType })),
       ];
       const res = await fetch(`/api/invoices/${invoice.id}`, {
@@ -1593,7 +1612,7 @@ function EditInvoiceSheet({ invoice, onClose, onSaved }: {
                 <section>
                   <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_optional_fees")}</div>
                   <div className="space-y-2">
-                    {(feePlans ?? []).map((f: any) => {
+                    {(feePlans ?? []).map((f: FeePlan) => {
                       const on = addedFeeIds.has(f.id);
                       return (
                         <button key={f.id} type="button" onClick={() => setAddedFeeIds((prev) => { const n = new Set(prev); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}
@@ -1676,11 +1695,11 @@ function EditInvoiceSheet({ invoice, onClose, onSaved }: {
 
 /* ── Plan step ────────────────────────────────────────────────────── */
 
-function InvStepPlan({ plans, selected, onSelect }: { plans: any[]; selected: any | null; onSelect: (p: any) => void }) {
+function InvStepPlan({ plans, selected, onSelect }: { plans: BillingPlan[]; selected: BillingPlan | null; onSelect: (p: BillingPlan) => void }) {
   const { t } = useI18n();
   return (
     <div className="space-y-2">
-      {plans.map((p: any) => {
+      {plans.map((p: BillingPlan) => {
         const cycle = p.cycle as InvCycle;
         const colorCls = INV_CYCLE_COLORS[cycle] ?? "bg-muted text-muted-foreground border-border";
         const isSelected = selected?.id === p.id;
@@ -1693,12 +1712,12 @@ function InvStepPlan({ plans, selected, onSelect }: { plans: any[]; selected: an
                 <div className="text-base font-bold text-foreground mt-0.5" style={{ fontFamily: "Fraunces, serif" }}>
                   {fmtCurrency(p.rateCents)}
                   <span className="text-xs font-normal text-muted-foreground ml-1">
-                    {t("billing.per_cycle", { cycle: t(`billing.cycle.${p.cycle}` as any) ?? p.cycle })}
+                    {t("billing.per_cycle", { cycle: t(`billing.cycle.${p.cycle}`) ?? p.cycle })}
                   </span>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>{t(`billing.cycle.${cycle}` as any) ?? cycle}</span>
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${colorCls}`}>{t(`billing.cycle.${cycle}`) ?? cycle}</span>
                 {isSelected && <Check className="w-4 h-4 text-primary" />}
               </div>
             </div>
@@ -1717,7 +1736,7 @@ function InvStepLineItems({
   customDesc, setCustomDesc, customAmount, setCustomAmount, onAddCustom,
   dueDate, setDueDate, totalCents,
 }: {
-  tuitionPlan: any; feePlans: any[];
+  tuitionPlan: BillingPlan | null; feePlans: FeePlan[];
   addedFeeIds: Set<number>; onToggleFee: (id: number) => void;
   customLines: InvCustomLine[]; onRemoveCustom: (id: number) => void;
   customDesc: string; setCustomDesc: (v: string) => void;
@@ -1743,7 +1762,7 @@ function InvStepLineItems({
         <section>
           <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_optional_fees")}</div>
           <div className="space-y-2">
-            {feePlans.map((f: any) => {
+            {feePlans.map((f: FeePlan) => {
               const on = addedFeeIds.has(f.id);
               return (
                 <button key={f.id} type="button" onClick={() => onToggleFee(f.id)}
@@ -1813,12 +1832,12 @@ function InvStepLineItems({
 /* ── Review step ─────────────────────────────────────────────────── */
 
 function InvStepReview({ tuitionPlan, selectedFees, customLines, dueDate, totalCents }: {
-  tuitionPlan: any; selectedFees: any[]; customLines: InvCustomLine[]; dueDate: string; totalCents: number;
+  tuitionPlan: BillingPlan | null; selectedFees: FeePlan[]; customLines: InvCustomLine[]; dueDate: string; totalCents: number;
 }) {
   const { t } = useI18n();
   const allLines = [
     { description: `${tuitionPlan?.name} Tuition`, amountCents: tuitionPlan?.rateCents ?? 0 },
-    ...selectedFees.map((f: any) => ({ description: f.name, amountCents: f.amountCents })),
+    ...selectedFees.map((f: FeePlan) => ({ description: f.name, amountCents: f.amountCents })),
     ...customLines.map((l)        => ({ description: l.description, amountCents: l.amountCents })),
   ];
   return (

@@ -8,6 +8,16 @@ import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 import { useRole } from "@/lib/role";
+import type {
+  StaffMember,
+  Classroom,
+  ClockRecord,
+  HoursSummary,
+  HoursSummaryDailyBreakdownItem,
+  HoursSummaryPreviousWeeksItem,
+  CreateStaffBody,
+  CreateStaffBodyRole,
+} from "@workspace/api-client-react";
 
 /* ── Role helpers ──────────────────────────────────────────────── */
 
@@ -24,14 +34,14 @@ const ROLE_TO_STAFF_ID: Record<string, number> = { admin: 5, super_admin: 6 };
 export default function AdminStaff() {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
-  const [selectedStaff, setSelectedStaff] = useState<any | null>(null);
+  const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
 
   const { data: staff, isLoading } = useQuery({
     queryKey: ["/api/staff"],
     queryFn: async () => {
       const res = await fetch("/api/staff");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<StaffMember[]>;
     },
   });
 
@@ -39,7 +49,7 @@ export default function AdminStaff() {
     queryKey: ["/api/classrooms"],
     queryFn: async () => {
       const res = await fetch("/api/classrooms");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Classroom[]>;
     },
   });
 
@@ -48,24 +58,24 @@ export default function AdminStaff() {
     queryFn: async () => {
       const today = new Date().toISOString().slice(0, 10);
       const res = await fetch(`/api/staff/clock-records?date=${today}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ClockRecord[]>;
     },
     refetchInterval: 30000,
   });
 
   const clockStatusMap = new Map<number, string>();
-  clockRecords?.forEach((r: any) => {
+  clockRecords?.forEach((r: ClockRecord) => {
     const existing = clockStatusMap.get(r.staffId);
     if (!existing || r.clockIn > existing) {
       clockStatusMap.set(r.staffId, r.clockOut ? "clocked_out" : "clocked_in");
     }
   });
 
-  const filtered = (staff ?? []).filter((s: any) =>
+  const filtered = (staff ?? []).filter((s: StaffMember) =>
     `${s.firstName} ${s.lastName}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  const clockedInCount = filtered.filter((s: any) => clockStatusMap.get(s.id) === "clocked_in").length;
+  const clockedInCount = filtered.filter((s: StaffMember) => clockStatusMap.get(s.id) === "clocked_in").length;
 
   if (selectedStaff) {
     return (
@@ -104,7 +114,7 @@ export default function AdminStaff() {
           </div>
         ) : filtered.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {filtered.map((member: any, i: number) => (
+            {filtered.map((member: StaffMember, i: number) => (
               <button
                 key={member.id}
                 onClick={() => setSelectedStaff(member)}
@@ -120,7 +130,7 @@ export default function AdminStaff() {
                       <StatusBadge status={clockStatusMap.get(member.id) ?? "clocked_out"} />
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      {t(roleLabelKey(member.role) as any)}
+                      {t(roleLabelKey(member.role))}
                       {member.classroomName && ` · ${member.classroomName}`}
                     </div>
                   </div>
@@ -161,7 +171,7 @@ function StaffDetail({
   onBack,
 }: {
   staffId: number;
-  initialData: any;
+  initialData: StaffMember;
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -227,7 +237,7 @@ function StaffDetail({
               {staff.firstName} {staff.lastName}
             </div>
             <div className="text-sm text-muted-foreground mt-0.5">
-              {t(roleLabelKey(staff.role) as any)}
+              {t(roleLabelKey(staff.role))}
               {staff.classroomName && ` · ${staff.classroomName}`}
             </div>
             <div className="mt-1.5">
@@ -261,7 +271,7 @@ function StaffDetail({
             >
               {ROLE_VALUES.map((r) => (
                 <option key={r} value={r}>
-                  {t(roleLabelKey(r) as any)}
+                  {t(roleLabelKey(r))}
                 </option>
               ))}
             </select>
@@ -296,7 +306,7 @@ function WeeklyHoursCard({ staffId }: { staffId: number }) {
     queryKey: ["/api/staff/hours", staffId],
     queryFn: async () => {
       const res = await fetch(`/api/staff/${staffId}/hours`);
-      return res.json();
+      return res.json() as Promise<HoursSummary>;
     },
   });
 
@@ -314,7 +324,7 @@ function WeeklyHoursCard({ staffId }: { staffId: number }) {
   if (!hours) return null;
 
   const { currentWeekHours, dailyBreakdown, previousWeeks } = hours;
-  const maxHours = Math.max(...(dailyBreakdown ?? []).map((d: any) => d.hours), 0.5);
+  const maxHours = Math.max(...(dailyBreakdown ?? []).map((d: HoursSummaryDailyBreakdownItem) => d.hours), 0.5);
   const totalMins = Math.round(currentWeekHours * 60);
   const h = Math.floor(totalMins / 60);
   const m = totalMins % 60;
@@ -339,7 +349,7 @@ function WeeklyHoursCard({ staffId }: { staffId: number }) {
 
           {/* 7-day bar chart */}
           <div className="flex items-end gap-1.5 mt-4 h-14">
-            {(dailyBreakdown ?? []).map((day: any, i: number) => {
+            {(dailyBreakdown ?? []).map((day: HoursSummaryDailyBreakdownItem, i: number) => {
               const pct = day.hours > 0 ? (day.hours / maxHours) * 100 : 0;
               const isToday = day.date === todayStr;
               return (
@@ -360,11 +370,11 @@ function WeeklyHoursCard({ staffId }: { staffId: number }) {
         </div>
 
         {/* Previous weeks */}
-        {previousWeeks?.some((w: any) => w.totalHours > 0) && (
+        {previousWeeks?.some((w: HoursSummaryPreviousWeeksItem) => w.totalHours > 0) && (
           <div className="border-t border-border pt-3">
             <div className="text-xs text-muted-foreground mb-2">{t("staff.prev_weeks")}</div>
             <div className="space-y-1.5">
-              {previousWeeks.map((w: any) => {
+              {previousWeeks.map((w: HoursSummaryPreviousWeeksItem) => {
                 const wh = Math.floor(w.totalHours);
                 const wm = Math.round((w.totalHours - wh) * 60);
                 return (
@@ -399,7 +409,7 @@ function ClockRecordsTable({ staffId, editorId }: { staffId: number; editorId: n
     queryKey: ["/api/staff/clock-records", staffId],
     queryFn: async () => {
       const res = await fetch(`/api/staff/${staffId}/clock-records?weeks=4`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ClockRecord[]>;
     },
   });
 
@@ -426,7 +436,7 @@ function ClockRecordsTable({ staffId, editorId }: { staffId: number; editorId: n
     onError: () => toast({ title: t("staff.record_save_failed"), variant: "destructive" }),
   });
 
-  function startEdit(r: any) {
+  function startEdit(r: ClockRecord) {
     setEditingId(r.id);
     setEditIn(toDatetimeLocal(r.clockIn));
     setEditOut(r.clockOut ? toDatetimeLocal(r.clockOut) : "");
@@ -463,7 +473,7 @@ function ClockRecordsTable({ staffId, editorId }: { staffId: number; editorId: n
             <span />
           </div>
 
-          {records.map((r: any) => {
+          {records.map((r: ClockRecord) => {
             const isEditing = editingId === r.id;
             const durationMins = r.totalHours != null ? Math.round(r.totalHours * 60) : null;
 
@@ -567,7 +577,7 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 const INPUT_CLS =
   "w-full bg-muted border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground";
 
-function NewStaffSheet({ classrooms, onClose }: { classrooms: any[]; onClose: () => void }) {
+function NewStaffSheet({ classrooms, onClose }: { classrooms: Classroom[]; onClose: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();
 
@@ -575,7 +585,7 @@ function NewStaffSheet({ classrooms, onClose }: { classrooms: any[]; onClose: ()
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState("teacher");
+  const [role, setRole] = useState<CreateStaffBodyRole>("teacher");
   const [classroomId, setClassroomId] = useState("");
   const [startDate, setStartDate] = useState(today());
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -587,7 +597,7 @@ function NewStaffSheet({ classrooms, onClose }: { classrooms: any[]; onClose: ()
   }, [onClose]);
 
   const mutation = useMutation({
-    mutationFn: async (body: any) => {
+    mutationFn: async (body: CreateStaffBody) => {
       const res = await fetch("/api/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -705,12 +715,12 @@ function NewStaffSheet({ classrooms, onClose }: { classrooms: any[]; onClose: ()
           <Field label={t("staff.role_label")} error={errors.role}>
             <select
               value={role}
-              onChange={(e) => setRole(e.target.value)}
+              onChange={(e) => setRole(e.target.value as CreateStaffBodyRole)}
               className={INPUT_CLS}
             >
               {ROLE_VALUES.map((r) => (
                 <option key={r} value={r}>
-                  {t(roleLabelKey(r) as any)}
+                  {t(roleLabelKey(r))}
                 </option>
               ))}
             </select>
@@ -724,7 +734,7 @@ function NewStaffSheet({ classrooms, onClose }: { classrooms: any[]; onClose: ()
               className={INPUT_CLS}
             >
               <option value="">—</option>
-              {classrooms.map((c: any) => (
+              {classrooms.map((c: Classroom) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
