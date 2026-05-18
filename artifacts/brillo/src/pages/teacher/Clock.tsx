@@ -6,6 +6,7 @@ import { toast } from "@/hooks/use-toast";
 import { LogIn, LogOut } from "lucide-react";
 import { useRole } from "@/lib/role";
 import { useI18n } from "@/lib/i18n";
+import type { ClockRecord } from "@workspace/api-client-react";
 
 const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
 
@@ -27,7 +28,7 @@ export default function TeacherClock() {
     queryKey: ["/api/staff/clock-records", staffId],
     queryFn: async () => {
       const res = await fetch(`/api/staff/${staffId}/clock-records?startDate=${today}&endDate=${today}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ClockRecord[]>;
     },
     refetchInterval: 30000,
   });
@@ -70,7 +71,7 @@ export default function TeacherClock() {
     onError: () => toast({ title: t("clock.toast_clockout_failed"), variant: "destructive" }),
   });
 
-  const activeRecord = records?.find((r: any) => r.clockIn && !r.clockOut);
+  const activeRecord = records?.find((r: ClockRecord) => r.clockIn && !r.clockOut);
   const isClockedIn = !!activeRecord;
 
   let elapsedMs = 0;
@@ -128,7 +129,7 @@ export default function TeacherClock() {
           <>
             <h2 className="text-xs font-bold text-primary uppercase tracking-wider mb-3">{t("clock.todays_records")}</h2>
             <div className="space-y-2">
-              {records.map((r: any) => (
+              {records.map((r: ClockRecord) => (
                 <div key={r.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                   <div className="flex items-center justify-between">
                     <div>

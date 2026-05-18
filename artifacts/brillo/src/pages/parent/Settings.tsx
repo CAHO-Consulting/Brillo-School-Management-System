@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Smartphone, MessageSquare, Mail } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
+import type { LucideIcon } from "lucide-react";
+import type { StudentProfile, Parent } from "@workspace/api-client-react";
 
 const PARENT_ID = 1;
 const STUDENT_ID = 1;
@@ -14,7 +16,7 @@ function ToggleRow({
   checked,
   onChange,
 }: {
-  icon: React.FC<any>;
+  icon: LucideIcon;
   label: string;
   desc: string;
   checked: boolean;
@@ -51,11 +53,11 @@ export default function ParentSettings() {
     queryKey: ["/api/students", STUDENT_ID],
     queryFn: async () => {
       const res = await fetch(`/api/students/${STUDENT_ID}`);
-      return res.json() as Promise<any>;
+      return res.json() as Promise<StudentProfile>;
     },
   });
 
-  const me = student?.parents?.find((p: any) => p.id === PARENT_ID) ?? student?.parents?.[0];
+  const me = student?.parents?.find((p: Parent) => p.id === PARENT_ID) ?? student?.parents?.[0];
 
   const [notifPush, setNotifPush] = useState<boolean | null>(null);
   const [notifSms, setNotifSms] = useState<boolean | null>(null);

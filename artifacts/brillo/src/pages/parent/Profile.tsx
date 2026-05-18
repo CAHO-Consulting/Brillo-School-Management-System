@@ -11,6 +11,10 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { EmptyState } from "@/components/EmptyState";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
+import type { Student, StudentProfile, Parent, AuthorizedPickup, Document } from "@workspace/api-client-react";
+
+// Fields returned by API but not yet documented in the OpenAPI spec
+type AuthorizedPickupView = AuthorizedPickup & { idFileName?: string | null };
 
 const PARENT_ID = 1;
 const STUDENT_ID = 1;
@@ -18,7 +22,7 @@ const STUDENT_FIRST_NAME = "Luna";
 
 /* ── helpers ─────────────────────────────────────────────────────── */
 
-function fmtAge(dob: string, t: (k: string, p?: any) => string): string {
+function fmtAge(dob: string, t: (k: string, p?: Record<string, string | number>) => string): string {
   const birth = new Date(dob);
   const now = new Date();
   const totalMonths =
@@ -63,13 +67,13 @@ export default function ParentProfile() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [addPickupOpen, setAddPickupOpen] = useState(false);
   const [removingPickupId, setRemovingPickupId] = useState<number | null>(null);
-  const [selectedChild, setSelectedChild] = useState<any | null>(null);
+  const [selectedChild, setSelectedChild] = useState<Student | null>(null);
 
   const { data: children, isLoading: childrenLoading } = useQuery({
     queryKey: ["/api/parents", PARENT_ID, "students"],
     queryFn: async () => {
       const res = await fetch(`/api/parents/${PARENT_ID}/students`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Student[]>;
     },
   });
 
@@ -77,7 +81,7 @@ export default function ParentProfile() {
     queryKey: ["/api/students", STUDENT_ID],
     queryFn: async () => {
       const res = await fetch(`/api/students/${STUDENT_ID}`);
-      return res.json() as Promise<any>;
+      return res.json() as Promise<StudentProfile>;
     },
   });
 
@@ -85,12 +89,12 @@ export default function ParentProfile() {
     queryKey: ["/api/documents", "student", STUDENT_ID],
     queryFn: async () => {
       const res = await fetch(`/api/documents?studentId=${STUDENT_ID}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Document[]>;
     },
   });
 
   const activeDocs = documents?.filter(
-    (d) => docStatus(d.expirationDate) !== "expired"
+    (d) => docStatus(d.expirationDate ?? null) !== "expired"
   ) ?? [];
 
   async function removePickup(pickupId: number) {
@@ -124,12 +128,12 @@ export default function ParentProfile() {
             </div>
           ) : (children ?? []).length > 0 ? (
             <div className={card}>
-              {(children as any[]).map((child, idx) => (
+              {children!.map((child: Student, idx: number) => (
                 <button
                   key={child.id}
                   onClick={() => setSelectedChild(child)}
                   className={`w-full flex items-center gap-3 text-left hover:bg-muted/60 active:bg-muted rounded-xl px-1 py-2 transition-colors ${
-                    idx < (children as any[]).length - 1 ? "border-b border-card-border mb-1 pb-3" : ""
+                    idx < children!.length - 1 ? "border-b border-card-border mb-1 pb-3" : ""
                   }`}
                 >
                   <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
@@ -157,7 +161,7 @@ export default function ParentProfile() {
             <div className={`${card} h-20 animate-pulse`} />
           ) : (student?.parents ?? []).length > 0 ? (
             <div className="space-y-2.5">
-              {(student.parents as any[]).map((p: any) => (
+              {student!.parents.map((p: Parent) => (
                 <div key={p.id} className={card}>
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-secondary/15 flex items-center justify-center shrink-0">
@@ -218,10 +222,10 @@ export default function ParentProfile() {
           ) : (student?.authorizedPickups ?? []).length > 0 ? (
             <div className={card}>
               <div className="space-y-3">
-                {(student.authorizedPickups as any[]).map((p: any, idx: number) => (
+                {student!.authorizedPickups.map((p: AuthorizedPickupView, idx: number) => (
                   <div
                     key={p.id}
-                    className={`flex items-center gap-3 ${idx < student.authorizedPickups.length - 1 ? "pb-3 border-b border-card-border" : ""}`}
+                    className={`flex items-center gap-3 ${idx < student!.authorizedPickups.length - 1 ? "pb-3 border-b border-card-border" : ""}`}
                   >
                     <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
                       <ShieldCheck className="w-4 h-4 text-amber-600" />
@@ -276,8 +280,8 @@ export default function ParentProfile() {
             </div>
           ) : activeDocs.length > 0 ? (
             <div className="space-y-3">
-              {activeDocs.map((doc: any) => {
-                const status = docStatus(doc.expirationDate);
+              {activeDocs.map((doc: Document) => {
+                const status = docStatus(doc.expirationDate ?? null);
                 return (
                   <div key={doc.id} className={card}>
                     <div className="flex items-start gap-3">
@@ -326,7 +330,7 @@ export default function ParentProfile() {
 
 /* ── Child Detail Sheet ──────────────────────────────────────────── */
 
-function ChildDetailSheet({ child, onClose }: { child: any | null; onClose: () => void }) {
+function ChildDetailSheet({ child, onClose }: { child: Student | null; onClose: () => void }) {
   const { t } = useI18n();
   if (!child) return null;
   return (

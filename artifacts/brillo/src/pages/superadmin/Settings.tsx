@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { Settings } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import type { SchoolSettings } from "@workspace/api-client-react";
 
 export default function SuperAdminSettings() {
   const { t } = useI18n();
@@ -12,7 +13,7 @@ export default function SuperAdminSettings() {
     queryKey: ["/api/school/settings"],
     queryFn: async () => {
       const res = await fetch("/api/school/settings");
-      return res.json() as Promise<any>;
+      return res.json() as Promise<SchoolSettings>;
     },
   });
 

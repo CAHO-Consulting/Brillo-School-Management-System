@@ -7,6 +7,10 @@ import { toast } from "@/hooks/use-toast";
 import { CheckCircle, XCircle, UserCheck, Search, LogIn, LogOut } from "lucide-react";
 import { useRole } from "@/lib/role";
 import { useI18n } from "@/lib/i18n";
+import type { ClockRecord, AttendanceRecord } from "@workspace/api-client-react";
+
+// Fields returned by API but not yet documented in the OpenAPI spec
+type AttendanceRecordView = AttendanceRecord & { firstName: string; lastName: string };
 
 const CLASSROOM_IDS: Record<string, number> = {
   teacher: 1,
@@ -39,7 +43,7 @@ export default function TeacherAttendance() {
     queryKey: ["/api/staff/clock-records", staffId, today],
     queryFn: async () => {
       const res = await fetch(`/api/staff/${staffId}/clock-records?startDate=${today}&endDate=${today}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ClockRecord[]>;
     },
     refetchInterval: 30000,
   });
@@ -68,7 +72,7 @@ export default function TeacherAttendance() {
     onError: () => toast({ title: t("clock.toast_clockout_failed"), variant: "destructive" }),
   });
 
-  const activeRecord = clockRecords?.find((r: any) => r.clockIn && !r.clockOut);
+  const activeRecord = clockRecords?.find((r: ClockRecord) => r.clockIn && !r.clockOut);
   const isClockedIn = !!activeRecord;
   const elapsedMs = activeRecord?.clockIn
     ? new Date().getTime() - new Date(activeRecord.clockIn).getTime()
@@ -79,7 +83,7 @@ export default function TeacherAttendance() {
     queryKey: ["/api/attendance/classroom", classroomId, today],
     queryFn: async () => {
       const res = await fetch(`/api/attendance/classroom/${classroomId}?date=${today}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<AttendanceRecordView[]>;
     },
     refetchInterval: 15000,
   });
@@ -116,13 +120,13 @@ export default function TeacherAttendance() {
     onError: () => toast({ title: t("attendance.toast_checkout_failed"), variant: "destructive" }),
   });
 
-  const filtered = (records ?? []).filter((r: any) =>
+  const filtered = (records ?? []).filter((r: AttendanceRecordView) =>
     `${r.firstName} ${r.lastName}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  const checkedIn = filtered.filter((r: any) => r.checkInTime && !r.checkOutTime);
-  const notYet    = filtered.filter((r: any) => !r.checkInTime);
-  const departed  = filtered.filter((r: any) => r.checkOutTime);
+  const checkedIn = filtered.filter((r: AttendanceRecordView) => r.checkInTime && !r.checkOutTime);
+  const notYet    = filtered.filter((r: AttendanceRecordView) => !r.checkInTime);
+  const departed  = filtered.filter((r: AttendanceRecordView) => r.checkOutTime);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -165,7 +169,7 @@ export default function TeacherAttendance() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {filtered.map((record: any, i: number) => (
+            {filtered.map((record: AttendanceRecordView, i: number) => (
               <AttendanceCard
                 key={record.studentId}
                 record={record}
@@ -211,7 +215,7 @@ function StatPill({ label, value, color }: { label: string; value: number; color
 }
 
 function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }: {
-  record: any; colorIndex: number; onCheckIn: () => void; onCheckOut: () => void; isPending: boolean;
+  record: AttendanceRecordView; colorIndex: number; onCheckIn: () => void; onCheckOut: () => void; isPending: boolean;
 }) {
   const { t } = useI18n();
   const status = record.checkOutTime ? "checked_out" : record.checkInTime ? "checked_in" : "absent";

@@ -6,6 +6,7 @@ import { useRole } from "@/lib/role";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 import { Mail, Phone, Calendar } from "lucide-react";
+import type { StaffMember, ActivityPost, ClockRecord } from "@workspace/api-client-react";
 
 function msToHours(ms: number): string {
   const h = Math.floor(ms / 3600000);
@@ -28,17 +29,17 @@ export default function TeacherActivity() {
     queryKey: ["/api/staff"],
     queryFn: async () => {
       const res = await fetch("/api/staff");
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<StaffMember[]>;
     },
     staleTime: 60000,
   });
-  const staffProfile = staffList?.find((s: any) => s.id === staffId) ?? null;
+  const staffProfile = staffList?.find((s: StaffMember) => s.id === staffId) ?? null;
 
   const { data: posts, isLoading } = useQuery({
     queryKey: ["/api/activity/classroom", classroomId],
     queryFn: async () => {
       const res = await fetch(`/api/activity/classroom/${classroomId}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ActivityPost[]>;
     },
   });
 
@@ -47,7 +48,7 @@ export default function TeacherActivity() {
     queryKey: ["/api/staff/clock-records", staffId, today],
     queryFn: async () => {
       const res = await fetch(`/api/staff/${staffId}/clock-records?startDate=${today}&endDate=${today}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<ClockRecord[]>;
     },
     refetchInterval: 30000,
   });
@@ -86,7 +87,7 @@ export default function TeacherActivity() {
             </div>
           ) : posts && posts.length > 0 ? (
             <div className="space-y-3">
-              {posts.map((p: any, i: number) => (
+              {posts.map((p: ActivityPost, i: number) => (
                 <PostCard key={p.id} post={p} colorIndex={i} />
               ))}
             </div>
@@ -125,7 +126,7 @@ function fmtStartDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 }
 
-function TeacherProfileCard({ staff }: { staff: any }) {
+function TeacherProfileCard({ staff }: { staff: StaffMember }) {
   const { t } = useI18n();
   const roleKey = ROLE_LABEL_KEYS[staff.role] ?? "staff.role.teacher";
   return (
@@ -226,7 +227,7 @@ function HoursSection({
   weekH: number; weekM: number;
   dailyBreakdown: { date: string; hours: number }[];
   previousWeeks: { weekStart: string; totalHours: number }[];
-  clockRecords: any[];
+  clockRecords: ClockRecord[];
 }) {
   const { t } = useI18n();
 
@@ -320,7 +321,7 @@ function HoursSection({
             {t("clock.todays_records")}
           </h3>
           <div className="space-y-2">
-            {clockRecords.map((r: any) => (
+            {clockRecords.map((r: ClockRecord) => (
               <div key={r.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                 <div className="flex items-center justify-between">
                   <div>
@@ -384,7 +385,7 @@ function HoursSection({
   );
 }
 
-function PostCard({ post, colorIndex }: { post: any; colorIndex: number }) {
+function PostCard({ post, colorIndex }: { post: ActivityPost; colorIndex: number }) {
   const { t } = useI18n();
   const parts = (post.staffName as string)?.split(" ") ?? ["?", "?"];
   const count = post.studentIds?.length ?? 0;

@@ -366,7 +366,7 @@ function ConversationView({ conversation, senderId, senderType, isElevatedTeache
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).error ?? "Failed to send");
+        throw new Error((err as { error?: string }).error ?? "Failed to send");
       }
     },
     onSuccess: () => {
@@ -374,7 +374,7 @@ function ConversationView({ conversation, senderId, senderType, isElevatedTeache
       qc.invalidateQueries({ queryKey: ["/api/conversations/messages", conversation.id] });
       qc.invalidateQueries({ queryKey: ["/api/conversations", senderId, senderType] });
     },
-    onError: (e: any) =>
+    onError: (e: Error) =>
       toast({ title: e?.message ?? t("messages.toast_failed"), variant: "destructive" }),
   });
 

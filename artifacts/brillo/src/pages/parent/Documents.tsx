@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
+import type { Document } from "@workspace/api-client-react";
 
 const PARENT_ID = 1;
 const STUDENT_ID = 1;
@@ -33,12 +34,12 @@ export default function ParentDocuments() {
     queryKey: ["/api/documents", "student", STUDENT_ID],
     queryFn: async () => {
       const res = await fetch(`/api/documents?studentId=${STUDENT_ID}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Document[]>;
     },
   });
 
   const activeDocs = documents?.filter(
-    (d) => docStatus(d.expirationDate) !== "expired"
+    (d) => docStatus(d.expirationDate ?? null) !== "expired"
   ) ?? [];
 
   return (
@@ -68,8 +69,8 @@ export default function ParentDocuments() {
           </div>
         ) : activeDocs.length > 0 ? (
           <div className="space-y-3">
-            {activeDocs.map((doc: any) => {
-              const status = docStatus(doc.expirationDate);
+            {activeDocs.map((doc: Document) => {
+              const status = docStatus(doc.expirationDate ?? null);
               return (
                 <div key={doc.id} className="bg-card border border-card-border rounded-2xl p-4 shadow-xs">
                   <div className="flex items-start gap-3">

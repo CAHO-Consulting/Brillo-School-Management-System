@@ -8,6 +8,17 @@ import { FloatingInput, FloatingSelect, FloatingTextarea } from "@/components/Fl
 import { EmptyState } from "@/components/EmptyState";
 import { useI18n } from "@/lib/i18n";
 import { Camera, BookOpen, Baby, Stethoscope, Moon, Droplets } from "lucide-react";
+import type { Student, InfantLog } from "@workspace/api-client-react";
+
+// Fields returned by API but not yet documented in the OpenAPI spec
+type InfantLogView = InfantLog & {
+  feedAmount?: number | null;
+  feedType?: string | null;
+  diaperType?: string | null;
+  napDuration?: number | null;
+  notes?: string | null;
+  studentName?: string | null;
+};
 
 const CLASSROOM_ID = 1;
 const STAFF_ID = 1;
@@ -53,7 +64,7 @@ export default function InfantLogs() {
     queryKey: ["/api/students", CLASSROOM_ID],
     queryFn: async () => {
       const res = await fetch(`/api/students?classroomId=${CLASSROOM_ID}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<Student[]>;
     },
   });
 
@@ -61,7 +72,7 @@ export default function InfantLogs() {
     queryKey: ["/api/infant-logs/classroom", CLASSROOM_ID],
     queryFn: async () => {
       const res = await fetch(`/api/infant-logs/classroom/${CLASSROOM_ID}`);
-      return res.json() as Promise<any[]>;
+      return res.json() as Promise<InfantLogView[]>;
     },
     refetchInterval: 15000,
   });
@@ -113,7 +124,7 @@ export default function InfantLogs() {
             </div>
           ) : logs && logs.length > 0 ? (
             <div className="space-y-2">
-              {logs.map((log: any, i: number) => (
+              {logs.map((log: InfantLogView, i: number) => (
                 <LogCard key={log.id} log={log} colorIndex={i} />
               ))}
             </div>
@@ -155,14 +166,14 @@ export default function InfantLogs() {
 /* ── Shared helpers ───────────────────────────────────────────────── */
 
 function StudentChips({ students, selected, onToggle }: {
-  students: any[]; selected: number | null; onToggle: (id: number) => void;
+  students: Student[]; selected: number | null; onToggle: (id: number) => void;
 }) {
   const { t } = useI18n();
   return (
     <div>
       <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t("logs.student")}</label>
       <div className="flex flex-wrap gap-2">
-        {students.map((s: any) => (
+        {students.map((s: Student) => (
           <button
             key={s.id}
             onClick={() => onToggle(s.id)}
@@ -195,7 +206,7 @@ function SaveBtn({ disabled, pending, label }: { disabled: boolean; pending: boo
 
 /* ── Individual forms ─────────────────────────────────────────────── */
 
-function PhotoForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
+function PhotoForm({ students, staffId, onSuccess }: { students: Student[]; staffId: number; onSuccess: () => void }) {
   const { t } = useI18n();
   const [studentId, setStudentId] = useState<number | null>(null);
   const [photoUrl, setPhotoUrl] = useState("");
@@ -247,7 +258,7 @@ function PhotoForm({ students, staffId, onSuccess }: { students: any[]; staffId:
   );
 }
 
-function ActivityForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
+function ActivityForm({ students, staffId, onSuccess }: { students: Student[]; staffId: number; onSuccess: () => void }) {
   const { t } = useI18n();
   const [studentId, setStudentId] = useState<number | null>(null);
   const [content, setContent] = useState("");
@@ -281,7 +292,7 @@ function ActivityForm({ students, staffId, onSuccess }: { students: any[]; staff
   );
 }
 
-function FeedingForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
+function FeedingForm({ students, staffId, onSuccess }: { students: Student[]; staffId: number; onSuccess: () => void }) {
   const { t } = useI18n();
   const [studentId, setStudentId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
@@ -326,7 +337,7 @@ function FeedingForm({ students, staffId, onSuccess }: { students: any[]; staffI
   );
 }
 
-function DiaperForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
+function DiaperForm({ students, staffId, onSuccess }: { students: Student[]; staffId: number; onSuccess: () => void }) {
   const { t } = useI18n();
   const [studentId, setStudentId] = useState<number | null>(null);
   const [diaperType, setDiaperType] = useState("wet");
@@ -368,7 +379,7 @@ function DiaperForm({ students, staffId, onSuccess }: { students: any[]; staffId
   );
 }
 
-function NapForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
+function NapForm({ students, staffId, onSuccess }: { students: Student[]; staffId: number; onSuccess: () => void }) {
   const { t } = useI18n();
   const [studentId, setStudentId] = useState<number | null>(null);
   const [duration, setDuration] = useState("");
@@ -400,7 +411,7 @@ function NapForm({ students, staffId, onSuccess }: { students: any[]; staffId: n
   );
 }
 
-function HealthForm({ students, staffId, onSuccess }: { students: any[]; staffId: number; onSuccess: () => void }) {
+function HealthForm({ students, staffId, onSuccess }: { students: Student[]; staffId: number; onSuccess: () => void }) {
   const { t } = useI18n();
   const [studentId, setStudentId] = useState<number | null>(null);
   const [temperature, setTemperature] = useState("");
@@ -435,7 +446,7 @@ function HealthForm({ students, staffId, onSuccess }: { students: any[]; staffId
 
 /* ── Log card ─────────────────────────────────────────────────────── */
 
-function LogCard({ log, colorIndex }: { log: any; colorIndex: number }) {
+function LogCard({ log, colorIndex }: { log: InfantLogView; colorIndex: number }) {
   const { t } = useI18n();
   const icon = LOG_ICONS[log.logType] ?? "📋";
   const nameParts = (log.studentName as string)?.split(" ") ?? ["?", "?"];
