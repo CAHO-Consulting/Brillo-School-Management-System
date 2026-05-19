@@ -9,8 +9,6 @@ import { useRole } from "@/lib/role";
 import { useI18n } from "@/lib/i18n";
 import type { ClockRecord, AttendanceRecord } from "@workspace/api-client-react";
 
-// Fields returned by API but not yet documented in the OpenAPI spec
-type AttendanceRecordView = AttendanceRecord & { firstName: string; lastName: string };
 
 const CLASSROOM_IDS: Record<string, number> = {
   teacher: 1,
@@ -83,7 +81,7 @@ export default function TeacherAttendance() {
     queryKey: ["/api/attendance/classroom", classroomId, today],
     queryFn: async () => {
       const res = await fetch(`/api/attendance/classroom/${classroomId}?date=${today}`);
-      return res.json() as Promise<AttendanceRecordView[]>;
+      return res.json() as Promise<AttendanceRecord[]>;
     },
     refetchInterval: 15000,
   });
@@ -120,13 +118,13 @@ export default function TeacherAttendance() {
     onError: () => toast({ title: t("attendance.toast_checkout_failed"), variant: "destructive" }),
   });
 
-  const filtered = (records ?? []).filter((r: AttendanceRecordView) =>
+  const filtered = (records ?? []).filter((r: AttendanceRecord) =>
     `${r.firstName} ${r.lastName}`.toLowerCase().includes(search.toLowerCase())
   );
 
-  const checkedIn = filtered.filter((r: AttendanceRecordView) => r.checkInTime && !r.checkOutTime);
-  const notYet    = filtered.filter((r: AttendanceRecordView) => !r.checkInTime);
-  const departed  = filtered.filter((r: AttendanceRecordView) => r.checkOutTime);
+  const checkedIn = filtered.filter((r: AttendanceRecord) => r.checkInTime && !r.checkOutTime);
+  const notYet    = filtered.filter((r: AttendanceRecord) => !r.checkInTime);
+  const departed  = filtered.filter((r: AttendanceRecord) => r.checkOutTime);
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -169,7 +167,7 @@ export default function TeacherAttendance() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {filtered.map((record: AttendanceRecordView, i: number) => (
+            {filtered.map((record: AttendanceRecord, i: number) => (
               <AttendanceCard
                 key={record.studentId}
                 record={record}
@@ -215,7 +213,7 @@ function StatPill({ label, value, color }: { label: string; value: number; color
 }
 
 function AttendanceCard({ record, colorIndex, onCheckIn, onCheckOut, isPending }: {
-  record: AttendanceRecordView; colorIndex: number; onCheckIn: () => void; onCheckOut: () => void; isPending: boolean;
+  record: AttendanceRecord; colorIndex: number; onCheckIn: () => void; onCheckOut: () => void; isPending: boolean;
 }) {
   const { t } = useI18n();
   const status = record.checkOutTime ? "checked_out" : record.checkInTime ? "checked_in" : "absent";

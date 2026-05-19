@@ -23,9 +23,6 @@ import type {
   AddParentBody,
 } from "@workspace/api-client-react";
 
-// Fields present in DB/API response but not yet in the OpenAPI spec
-type StudentListItem = Student & { allergies?: string | null; medicalNotes?: string | null };
-type AuthorizedPickupExtended = AuthorizedPickup & { idFileName?: string | null };
 
 /* ─────────────────────────────── List view ──────────────────────── */
 
@@ -33,7 +30,7 @@ export default function AdminStudents() {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [classroomFilter, setClassroomFilter] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState<StudentListItem | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
 
   const { data: students, isLoading } = useQuery({
@@ -41,7 +38,7 @@ export default function AdminStudents() {
     queryFn: async () => {
       const url = classroomFilter ? `/api/students?classroomId=${classroomFilter}` : "/api/students";
       const res = await fetch(url);
-      return res.json() as Promise<StudentListItem[]>;
+      return res.json() as Promise<Student[]>;
     },
   });
 
@@ -53,7 +50,7 @@ export default function AdminStudents() {
     },
   });
 
-  const filtered = (students ?? []).filter((s: StudentListItem) =>
+  const filtered = (students ?? []).filter((s: Student) =>
     `${s.firstName} ${s.lastName}`.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -117,7 +114,7 @@ export default function AdminStudents() {
           </div>
         ) : filtered.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {filtered.map((s: StudentListItem, i: number) => (
+            {filtered.map((s: Student, i: number) => (
               <button
                 key={s.id}
                 onClick={() => setSelectedStudent(s)}
@@ -323,7 +320,7 @@ function NewStudentSheet({ classrooms, onClose }: { classrooms: Classroom[]; onC
 
 type ProfileTab = "info" | "billing" | "docs" | "activity";
 
-function StudentDetail({ student, onBack }: { student: StudentListItem; onBack: () => void }) {
+function StudentDetail({ student, onBack }: { student: Student; onBack: () => void }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<ProfileTab>("info");
 
@@ -404,7 +401,7 @@ function StudentDetail({ student, onBack }: { student: StudentListItem; onBack: 
 
 function InfoTab({ profile, student, studentId, isLoading }: {
   profile: StudentProfile | undefined;
-  student: StudentListItem;
+  student: Student;
   studentId: number;
   isLoading: boolean;
 }) {
@@ -423,20 +420,6 @@ function InfoTab({ profile, student, studentId, isLoading }: {
 
   return (
     <div className="space-y-5">
-      {/* Alerts */}
-      {student.allergies && (
-        <div className="bg-destructive/10 border border-destructive/20 rounded-2xl p-3">
-          <div className="text-xs font-semibold text-destructive mb-1">{t("students.allergies")}</div>
-          <div className="text-sm text-foreground">{student.allergies}</div>
-        </div>
-      )}
-      {student.medicalNotes && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3">
-          <div className="text-xs font-semibold text-amber-700 mb-1">{t("students.medical_notes")}</div>
-          <div className="text-sm text-foreground">{student.medicalNotes}</div>
-        </div>
-      )}
-
       {/* Parents / Guardians */}
       <ParentsSection
         studentId={studentId}
@@ -713,7 +696,7 @@ function AuthorizedPickupsSection({
 }: {
   studentId: number;
   studentName: string;
-  pickups: AuthorizedPickupExtended[];
+  pickups: AuthorizedPickup[];
 }) {
   const { t } = useI18n();
   const qc = useQueryClient();
@@ -835,7 +818,7 @@ function AuthorizedPickupsSection({
         </div>
       ) : (
         <div className="space-y-2">
-          {pickups.map((p: AuthorizedPickupExtended) => (
+          {pickups.map((p: AuthorizedPickup) => (
             <div key={p.id} className="bg-card border border-card-border rounded-2xl p-3 flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-secondary/15 flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4 text-secondary" />

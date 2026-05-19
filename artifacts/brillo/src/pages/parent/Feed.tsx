@@ -7,9 +7,6 @@ import { CheckInCard } from "@/components/parent/CheckInCard";
 import { useI18n } from "@/lib/i18n";
 import type { Announcement, InfantLog, ActivityPost } from "@workspace/api-client-react";
 
-// Fields returned by API but not yet documented in the OpenAPI spec
-type InfantLogView = InfantLog & { feedAmount?: number | null; mood?: string | null; napDuration?: number | null };
-type ActivityPostView = ActivityPost & { studentCount?: number | null };
 
 const PARENT_ID = 1;
 
@@ -41,7 +38,7 @@ export default function ParentFeed() {
     queryKey: ["/api/activity", activeChildId],
     queryFn: async () => {
       const res = await fetch(`/api/activity?studentId=${activeChildId}`);
-      return res.json() as Promise<ActivityPostView[]>;
+      return res.json() as Promise<ActivityPost[]>;
     },
     enabled: activeChildId !== null,
   });
@@ -50,7 +47,7 @@ export default function ParentFeed() {
     queryKey: ["/api/infant-logs", activeChildId],
     queryFn: async () => {
       const res = await fetch(`/api/infant-logs/${activeChildId}`);
-      return res.json() as Promise<InfantLogView[]>;
+      return res.json() as Promise<InfantLog[]>;
     },
     enabled: activeChildId !== null,
   });
@@ -145,7 +142,7 @@ export default function ParentFeed() {
               {t("home.todays_log", { name: activeChild?.firstName ?? "" })}
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-              {infantLogs.map((log: InfantLogView) => (
+              {infantLogs.map((log: InfantLog) => (
                 <InfantLogCard key={log.id} log={log} />
               ))}
             </div>
@@ -158,7 +155,7 @@ export default function ParentFeed() {
             <div className="text-sm text-muted-foreground">{t("common.loading")}</div>
           ) : posts && posts.length > 0 ? (
             <div className="space-y-3">
-              {posts.map((post: ActivityPostView, i: number) => (
+              {posts.map((post: ActivityPost, i: number) => (
                 <ActivityCard key={post.id} post={post} colorIndex={i} />
               ))}
             </div>
@@ -171,7 +168,7 @@ export default function ParentFeed() {
   );
 }
 
-function InfantLogCard({ log }: { log: InfantLogView }) {
+function InfantLogCard({ log }: { log: InfantLog }) {
   const { t } = useI18n();
   const typeConfig: Record<string, { icon: string; color: string }> = {
     feeding:      { icon: "🍼", color: "bg-amber-100 border-amber-300" },
@@ -195,7 +192,7 @@ function InfantLogCard({ log }: { log: InfantLogView }) {
   );
 }
 
-function ActivityCard({ post, colorIndex }: { post: ActivityPostView; colorIndex: number }) {
+function ActivityCard({ post, colorIndex }: { post: ActivityPost; colorIndex: number }) {
   const { t } = useI18n();
   const parts = (post.staffName as string)?.split(" ") ?? ["?", "?"];
   return (
@@ -208,11 +205,11 @@ function ActivityCard({ post, colorIndex }: { post: ActivityPostView; colorIndex
             <span className="text-xs text-muted-foreground shrink-0">{fmtTimestampFull(post.createdAt)}</span>
           </div>
           <p className="text-sm text-foreground mt-1 leading-relaxed">{post.content}</p>
-          {post.studentCount && (
+          {post.studentIds.length > 0 && (
             <p className="text-xs text-secondary font-medium mt-2">
-              {post.studentCount === 1
+              {post.studentIds.length === 1
                 ? t("home.students_tagged_one")
-                : t("home.students_tagged_many", { count: post.studentCount })}
+                : t("home.students_tagged_many", { count: post.studentIds.length })}
             </p>
           )}
         </div>

@@ -10,15 +10,6 @@ import { useI18n } from "@/lib/i18n";
 import { Camera, BookOpen, Baby, Stethoscope, Moon, Droplets } from "lucide-react";
 import type { Student, InfantLog } from "@workspace/api-client-react";
 
-// Fields returned by API but not yet documented in the OpenAPI spec
-type InfantLogView = InfantLog & {
-  feedAmount?: number | null;
-  feedType?: string | null;
-  diaperType?: string | null;
-  napDuration?: number | null;
-  notes?: string | null;
-  studentName?: string | null;
-};
 
 const CLASSROOM_ID = 1;
 const STAFF_ID = 1;
@@ -72,7 +63,7 @@ export default function InfantLogs() {
     queryKey: ["/api/infant-logs/classroom", CLASSROOM_ID],
     queryFn: async () => {
       const res = await fetch(`/api/infant-logs/classroom/${CLASSROOM_ID}`);
-      return res.json() as Promise<InfantLogView[]>;
+      return res.json() as Promise<InfantLog[]>;
     },
     refetchInterval: 15000,
   });
@@ -124,7 +115,7 @@ export default function InfantLogs() {
             </div>
           ) : logs && logs.length > 0 ? (
             <div className="space-y-2">
-              {logs.map((log: InfantLogView, i: number) => (
+              {logs.map((log: InfantLog, i: number) => (
                 <LogCard key={log.id} log={log} colorIndex={i} />
               ))}
             </div>
@@ -446,7 +437,7 @@ function HealthForm({ students, staffId, onSuccess }: { students: Student[]; sta
 
 /* ── Log card ─────────────────────────────────────────────────────── */
 
-function LogCard({ log, colorIndex }: { log: InfantLogView; colorIndex: number }) {
+function LogCard({ log, colorIndex }: { log: InfantLog; colorIndex: number }) {
   const { t } = useI18n();
   const icon = LOG_ICONS[log.logType] ?? "📋";
   const nameParts = (log.studentName as string)?.split(" ") ?? ["?", "?"];

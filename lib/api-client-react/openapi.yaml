@@ -1191,6 +1191,9 @@ components:
           type: string
         relationship:
           type: string
+        idFileName:
+          type: string
+          nullable: true
       required:
         - id
         - name
@@ -1302,6 +1305,10 @@ components:
           type: integer
         studentId:
           type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
         studentName:
           type: string
         date:
@@ -1327,6 +1334,8 @@ components:
       required:
         - id
         - studentId
+        - firstName
+        - lastName
         - studentName
         - date
 
@@ -1365,6 +1374,9 @@ components:
           type: integer
         studentId:
           type: integer
+        studentName:
+          type: string
+          nullable: true
         staffId:
           type: integer
         staffName:
@@ -1374,28 +1386,23 @@ components:
           enum: [feeding, diaper, nap, health_check]
         loggedAt:
           type: string
-        feedingType:
+        feedType:
           type: string
           nullable: true
-          enum: [breast_milk, formula, solids, null]
-        feedingAmountMl:
-          type: number
+        feedAmount:
+          type: integer
           nullable: true
         diaperType:
           type: string
           nullable: true
           enum: [wet, bm, both, null]
-        napStart:
+        napDuration:
+          type: integer
+          nullable: true
+        mood:
           type: string
           nullable: true
-        napEnd:
-          type: string
-          nullable: true
-        sleepPosition:
-          type: string
-          nullable: true
-          enum: [back, side, stomach, null]
-        healthNote:
+        notes:
           type: string
           nullable: true
       required:
@@ -1873,25 +1880,22 @@ components:
         logType:
           type: string
           enum: [feeding, diaper, nap, health_check]
-        feedingType:
+        feedType:
           type: string
           nullable: true
-        feedingAmountMl:
+        feedAmount:
           type: number
           nullable: true
         diaperType:
           type: string
           nullable: true
-        napStart:
+        napDurationMinutes:
+          type: number
+          nullable: true
+        mood:
           type: string
           nullable: true
-        napEnd:
-          type: string
-          nullable: true
-        sleepPosition:
-          type: string
-          nullable: true
-        healthNote:
+        notes:
           type: string
           nullable: true
       required:

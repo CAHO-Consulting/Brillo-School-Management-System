@@ -52,6 +52,7 @@ export interface AuthorizedPickup {
   id: number;
   name: string;
   relationship: string;
+  idFileName?: string | null;
 }
 
 export type BillingPlanCycle =
@@ -140,6 +141,8 @@ export interface HoursSummary {
 export interface AttendanceRecord {
   id: number;
   studentId: number;
+  firstName: string;
+  lastName: string;
   studentName: string;
   date: string;
   checkInTime?: string | null;
@@ -170,16 +173,6 @@ export const InfantLogLogType = {
   health_check: "health_check",
 } as const;
 
-export type InfantLogFeedingType =
-  | (typeof InfantLogFeedingType)[keyof typeof InfantLogFeedingType]
-  | null;
-
-export const InfantLogFeedingType = {
-  breast_milk: "breast_milk",
-  formula: "formula",
-  solids: "solids",
-} as const;
-
 export type InfantLogDiaperType =
   | (typeof InfantLogDiaperType)[keyof typeof InfantLogDiaperType]
   | null;
@@ -190,30 +183,20 @@ export const InfantLogDiaperType = {
   both: "both",
 } as const;
 
-export type InfantLogSleepPosition =
-  | (typeof InfantLogSleepPosition)[keyof typeof InfantLogSleepPosition]
-  | null;
-
-export const InfantLogSleepPosition = {
-  back: "back",
-  side: "side",
-  stomach: "stomach",
-} as const;
-
 export interface InfantLog {
   id: number;
   studentId: number;
+  studentName?: string | null;
   staffId: number;
   staffName: string;
   logType: InfantLogLogType;
   loggedAt: string;
-  feedingType?: InfantLogFeedingType;
-  feedingAmountMl?: number | null;
+  feedType?: string | null;
+  feedAmount?: number | null;
   diaperType?: InfantLogDiaperType;
-  napStart?: string | null;
-  napEnd?: string | null;
-  sleepPosition?: InfantLogSleepPosition;
-  healthNote?: string | null;
+  napDuration?: number | null;
+  mood?: string | null;
+  notes?: string | null;
 }
 
 export type FeePlanFeeType =
@@ -493,13 +476,12 @@ export interface CreateInfantLogBody {
   studentId: number;
   staffId: number;
   logType: CreateInfantLogBodyLogType;
-  feedingType?: string | null;
-  feedingAmountMl?: number | null;
+  feedType?: string | null;
+  feedAmount?: number | null;
   diaperType?: string | null;
-  napStart?: string | null;
-  napEnd?: string | null;
-  sleepPosition?: string | null;
-  healthNote?: string | null;
+  napDurationMinutes?: number | null;
+  mood?: string | null;
+  notes?: string | null;
 }
 
 export type CreateBillingPlanBodyCycle =

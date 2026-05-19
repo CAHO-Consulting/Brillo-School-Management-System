@@ -13,8 +13,6 @@ import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import type { Student, StudentProfile, Parent, AuthorizedPickup, Document } from "@workspace/api-client-react";
 
-// Fields returned by API but not yet documented in the OpenAPI spec
-type AuthorizedPickupView = AuthorizedPickup & { idFileName?: string | null };
 
 const PARENT_ID = 1;
 const STUDENT_ID = 1;
@@ -222,7 +220,7 @@ export default function ParentProfile() {
           ) : (student?.authorizedPickups ?? []).length > 0 ? (
             <div className={card}>
               <div className="space-y-3">
-                {student!.authorizedPickups.map((p: AuthorizedPickupView, idx: number) => (
+                {student!.authorizedPickups.map((p: AuthorizedPickup, idx: number) => (
                   <div
                     key={p.id}
                     className={`flex items-center gap-3 ${idx < student!.authorizedPickups.length - 1 ? "pb-3 border-b border-card-border" : ""}`}
