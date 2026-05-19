@@ -10,7 +10,6 @@ COPY lib/db/package.json                   lib/db/
 COPY lib/api-client-react/package.json    lib/api-client-react/
 COPY artifacts/api-server/package.json    artifacts/api-server/
 COPY artifacts/brillo/package.json        artifacts/brillo/
-COPY artifacts/mockup-sandbox/package.json artifacts/mockup-sandbox/
 
 RUN pnpm install --frozen-lockfile
 
