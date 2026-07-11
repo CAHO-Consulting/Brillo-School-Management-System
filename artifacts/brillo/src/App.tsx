@@ -17,7 +17,7 @@ import ParentProfile from "@/pages/parent/Profile";
 import ParentSettings from "@/pages/parent/Settings";
 
 import TeacherAttendance from "@/pages/teacher/attendance";
-import InfantLogs from "@/pages/teacher/InfantLogs";
+import InfantLogs from "@/pages/teacher/infant-logs";
 import TeacherActivity from "@/pages/teacher/activity";
 import TeacherMessages from "@/pages/teacher/TeacherMessages";
 import TeacherClock from "@/pages/teacher/Clock";
