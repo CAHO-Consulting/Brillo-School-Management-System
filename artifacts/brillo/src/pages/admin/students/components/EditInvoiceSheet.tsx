@@ -3,10 +3,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { fmtCurrency, fmtDate, today } from "@/lib/fmt";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
-import { Check, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import type { Invoice, InvoiceLineItem, FeePlan } from "@workspace/api-client-react";
 import type { InvCustomLine } from "../types";
 import { INV_INPUT_CLS } from "./inv-constants";
+import { InvFeePlanToggleList } from "./InvFeePlanToggleList";
+import { InvCustomLineEditor } from "./InvCustomLineEditor";
 
 export function EditInvoiceSheet({ invoice, onClose, onSaved }: {
   invoice: Invoice;
@@ -14,14 +16,14 @@ export function EditInvoiceSheet({ invoice, onClose, onSaved }: {
   onSaved: () => void;
 }) {
   const { t } = useI18n();
-  const [dueDate, setDueDate]           = useState<string>(invoice.dueDate ?? today());
+  const [dueDate, setDueDate]             = useState<string>(invoice.dueDate ?? today());
   const [existingLines, setExistingLines] = useState<InvCustomLine[]>([]);
-  const [addedFeeIds, setAddedFeeIds]   = useState<Set<number>>(new Set());
-  const [customLines, setCustomLines]   = useState<InvCustomLine[]>([]);
-  const [customDesc, setCustomDesc]     = useState("");
-  const [customAmount, setCustomAmount] = useState("");
-  const [tuitionCents, setTuitionCents] = useState(0);
-  const [linesLoaded, setLinesLoaded]   = useState(false);
+  const [addedFeeIds, setAddedFeeIds]     = useState<Set<number>>(new Set());
+  const [customLines, setCustomLines]     = useState<InvCustomLine[]>([]);
+  const [customDesc, setCustomDesc]       = useState("");
+  const [customAmount, setCustomAmount]   = useState("");
+  const [tuitionCents, setTuitionCents]   = useState(0);
+  const [linesLoaded, setLinesLoaded]     = useState(false);
 
   const { data: feePlans } = useQuery({
     queryKey: ["/api/fee-plans"],
@@ -85,6 +87,10 @@ export function EditInvoiceSheet({ invoice, onClose, onSaved }: {
     setCustomDesc(""); setCustomAmount("");
   }
 
+  function toggleFee(id: number) {
+    setAddedFeeIds((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  }
+
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
@@ -134,63 +140,14 @@ export function EditInvoiceSheet({ invoice, onClose, onSaved }: {
                 </section>
               )}
 
-              {(feePlans ?? []).length > 0 && (
-                <section>
-                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_optional_fees")}</div>
-                  <div className="space-y-2">
-                    {(feePlans ?? []).map((f: FeePlan) => {
-                      const on = addedFeeIds.has(f.id);
-                      return (
-                        <button key={f.id} type="button"
-                          onClick={() => setAddedFeeIds((prev) => { const n = new Set(prev); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}
-                          className={`w-full text-left px-4 py-3 rounded-2xl border transition-colors flex items-center justify-between gap-3 ${on ? "bg-secondary/10 border-secondary" : "bg-card border-card-border hover:border-secondary/40"}`}>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-foreground">{f.name}</div>
-                            <div className="text-xs text-muted-foreground mt-0.5">{f.feeType === "recurring" && f.recurrenceCycle ? `Recurring · ${f.recurrenceCycle}` : "One-time"}</div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(f.amountCents)}</span>
-                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${on ? "bg-secondary border-secondary" : "border-muted-foreground/40"}`}>
-                              {on && <Check className="w-3 h-3 text-white" />}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+              <InvFeePlanToggleList feePlans={feePlans ?? []} addedFeeIds={addedFeeIds} onToggle={toggleFee} />
 
-              <section>
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("billing.line_custom_charge")}</div>
-                {customLines.length > 0 && (
-                  <div className="space-y-2 mb-2">
-                    {customLines.map((l) => (
-                      <div key={l.id} className="flex items-center justify-between px-4 py-3 bg-card border border-card-border rounded-2xl">
-                        <span className="text-sm text-foreground">{l.description}</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-sm font-semibold text-foreground" style={{ fontFamily: "Fraunces, serif" }}>{fmtCurrency(l.amountCents)}</span>
-                          <button onClick={() => setCustomLines((p) => p.filter((x) => x.id !== l.id))} className="text-muted-foreground hover:text-destructive transition-colors">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="flex gap-2">
-                  <input value={customDesc} onChange={(e) => setCustomDesc(e.target.value)} placeholder={t("billing.custom_desc_placeholder")} className={`${INV_INPUT_CLS} flex-1`}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddCustom(); } }} />
-                  <div className="relative w-24 shrink-0">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
-                    <input type="number" min="0" step="0.01" value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} placeholder="0.00" className={`${INV_INPUT_CLS} pl-6 pr-2`}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAddCustom(); } }} />
-                  </div>
-                  <button type="button" onClick={handleAddCustom} className="shrink-0 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors">
-                    {t("billing.custom_add_btn")}
-                  </button>
-                </div>
-              </section>
+              <InvCustomLineEditor
+                customLines={customLines} onRemove={(id) => setCustomLines((p) => p.filter((x) => x.id !== id))}
+                customDesc={customDesc} setCustomDesc={setCustomDesc}
+                customAmount={customAmount} setCustomAmount={setCustomAmount}
+                onAdd={handleAddCustom}
+              />
 
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1.5">{t("billing.due_date")}</label>
