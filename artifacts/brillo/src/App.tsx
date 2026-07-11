@@ -27,7 +27,7 @@ import AdminStudents from "@/pages/admin/Students";
 import AdminStaff from "@/pages/admin/Staff";
 import AdminBilling from "@/pages/admin/billing";
 import AdminDocuments from "@/pages/admin/Documents";
-import AdminMessages from "@/pages/admin/Messages";
+import AdminMessages from "@/pages/admin/messages";
 
 import SuperAdminSettings from "@/pages/superadmin/Settings";
 
