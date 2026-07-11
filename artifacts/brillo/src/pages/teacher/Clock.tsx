@@ -1,20 +1,13 @@
-import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fmtTimestamp, fmtTimestampFull } from "@/lib/fmt";
+import { fmtTimestamp } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { toast } from "@/hooks/use-toast";
 import { LogIn, LogOut } from "lucide-react";
 import { useRole } from "@/lib/role";
 import { useI18n } from "@/lib/i18n";
 import type { ClockRecord } from "@workspace/api-client-react";
-
-const STAFF_IDS: Record<string, number> = { teacher: 1, elevated_teacher: 3 };
-
-function msToHours(ms: number): string {
-  const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  return `${h}h ${m.toString().padStart(2, "0")}m`;
-}
+import { STAFF_IDS } from "./constants";
+import { msToHours } from "./helpers";
 
 export default function TeacherClock() {
   const { role } = useRole();
@@ -24,7 +17,7 @@ export default function TeacherClock() {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  const { data: records, isLoading } = useQuery({
+  const { data: records } = useQuery({
     queryKey: ["/api/staff/clock-records", staffId],
     queryFn: async () => {
       const res = await fetch(`/api/staff/${staffId}/clock-records?startDate=${today}&endDate=${today}`);
