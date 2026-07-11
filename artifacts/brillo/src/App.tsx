@@ -16,7 +16,7 @@ import ParentBilling from "@/pages/parent/Billing";
 import ParentProfile from "@/pages/parent/Profile";
 import ParentSettings from "@/pages/parent/Settings";
 
-import TeacherAttendance from "@/pages/teacher/Attendance";
+import TeacherAttendance from "@/pages/teacher/attendance";
 import InfantLogs from "@/pages/teacher/InfantLogs";
 import TeacherActivity from "@/pages/teacher/activity";
 import TeacherMessages from "@/pages/teacher/TeacherMessages";
