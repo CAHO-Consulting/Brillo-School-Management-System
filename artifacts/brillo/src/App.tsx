@@ -23,7 +23,7 @@ import TeacherMessages from "@/pages/teacher/TeacherMessages";
 import TeacherClock from "@/pages/teacher/Clock";
 
 import AdminDashboard from "@/pages/admin/Dashboard";
-import AdminStudents from "@/pages/admin/Students";
+import AdminStudents from "@/pages/admin/students";
 import AdminStaff from "@/pages/admin/staff";
 import AdminBilling from "@/pages/admin/billing";
 import AdminDocuments from "@/pages/admin/Documents";
