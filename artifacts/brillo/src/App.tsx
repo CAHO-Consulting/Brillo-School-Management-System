@@ -9,7 +9,7 @@ import { BottomNav } from "@/components/layout/BottomNav";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 
-import ParentFeed from "@/pages/parent/Feed";
+import ParentFeed from "@/pages/parent/feed";
 import ParentActivity from "@/pages/parent/activity";
 import ParentMessages from "@/pages/parent/Messages";
 import ParentBilling from "@/pages/parent/billing";

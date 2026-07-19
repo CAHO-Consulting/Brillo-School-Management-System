@@ -77,8 +77,6 @@
   "home.todays_log": "Registro de Hoy — {name}",
   "home.activity": "Actividad",
   "home.no_activity": "Sin actividades publicadas hoy",
-  "home.students_tagged_one": "1 estudiante etiquetado",
-  "home.students_tagged_many": "{count} estudiantes etiquetados",
 
   "log.feeding": "Alimentación",
   "log.nap": "Siesta",

@@ -7,7 +7,7 @@ import type { ActivityPost } from "@workspace/api-client-react";
 export function PostCard({ post, colorIndex, onPhotoClick }: {
   post: ActivityPost;
   colorIndex: number;
-  onPhotoClick: () => void;
+  onPhotoClick?: () => void;
 }) {
   const { t } = useI18n();
   const parts = post.staffName.split(" ");
@@ -17,7 +17,7 @@ export function PostCard({ post, colorIndex, onPhotoClick }: {
   return (
     <div className="bg-card border border-card-border rounded-2xl overflow-hidden shadow-sm">
       {/* Photo */}
-      {post.photoUrl && (
+      {post.photoUrl && (onPhotoClick ? (
         <button
           className="w-full relative group block"
           onClick={onPhotoClick}
@@ -36,7 +36,15 @@ export function PostCard({ post, colorIndex, onPhotoClick }: {
             </div>
           </div>
         </button>
-      )}
+      ) : (
+        <img
+          src={post.photoUrl}
+          alt={post.content.slice(0, 60)}
+          className="w-full object-cover"
+          style={{ maxHeight: "340px" }}
+          loading="lazy"
+        />
+      ))}
 
       {/* Content */}
       <div className="p-4">

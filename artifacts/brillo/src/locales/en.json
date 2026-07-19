@@ -77,8 +77,6 @@
   "home.todays_log": "Today's Log — {name}",
   "home.activity": "Activity",
   "home.no_activity": "No activity posts yet today",
-  "home.students_tagged_one": "1 student tagged",
-  "home.students_tagged_many": "{count} students tagged",
 
   "log.feeding": "Feeding",
   "log.nap": "Nap",

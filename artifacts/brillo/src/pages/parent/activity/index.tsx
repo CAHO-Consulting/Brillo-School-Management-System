@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n";
 import type { ActivityPost } from "@workspace/api-client-react";
 import { PARENT_ID, type ChildSummary } from "./constants";
 import { groupByDate } from "./helpers";
-import { PostCard } from "./components/PostCard";
+import { PostCard } from "@/components/parent/PostCard";
 import { PhotoModal } from "./components/PhotoModal";
 
 export default function ParentActivity() {
