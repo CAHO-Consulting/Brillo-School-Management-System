@@ -10,7 +10,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 
 import ParentFeed from "@/pages/parent/Feed";
-import ParentActivity from "@/pages/parent/Activity";
+import ParentActivity from "@/pages/parent/activity";
 import ParentMessages from "@/pages/parent/Messages";
 import ParentBilling from "@/pages/parent/Billing";
 import ParentProfile from "@/pages/parent/Profile";

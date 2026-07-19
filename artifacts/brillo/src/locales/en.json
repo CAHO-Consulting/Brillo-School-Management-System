@@ -332,6 +332,8 @@
   "activity.students_tagged_many": "{count} students tagged",
 
   "activity_feed.empty": "No activity posts yet",
+  "activity_feed.today": "Today",
+  "activity_feed.yesterday": "Yesterday",
   "activity_feed.tagged_one": "1 child tagged",
   "activity_feed.tagged_many": "{count} children tagged",
   "activity_feed.view_photo": "View full photo",

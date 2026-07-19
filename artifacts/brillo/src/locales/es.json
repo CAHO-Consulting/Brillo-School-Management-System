@@ -332,6 +332,8 @@
   "activity.students_tagged_many": "{count} estudiantes etiquetados",
 
   "activity_feed.empty": "Sin publicaciones de actividad aún",
+  "activity_feed.today": "Hoy",
+  "activity_feed.yesterday": "Ayer",
   "activity_feed.tagged_one": "1 niño etiquetado",
   "activity_feed.tagged_many": "{count} niños etiquetados",
   "activity_feed.view_photo": "Ver foto completa",
