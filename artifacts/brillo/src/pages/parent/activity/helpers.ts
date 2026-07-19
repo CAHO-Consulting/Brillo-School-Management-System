@@ -2,10 +2,9 @@ import type { ActivityPost } from "@workspace/api-client-react";
 
 export function groupByDate(
   posts: ActivityPost[],
-  lang: string,
+  locale: string,
   t: (key: string) => string
 ): { label: string; posts: ActivityPost[] }[] {
-  const locale = lang === "es" ? "es-MX" : "en-US";
   const today = new Date().toDateString();
   const yesterday = new Date(Date.now() - 86400000).toDateString();
 

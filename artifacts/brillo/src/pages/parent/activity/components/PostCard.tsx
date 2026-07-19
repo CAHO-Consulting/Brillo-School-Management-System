@@ -1,5 +1,6 @@
 import { Avatar } from "@/components/Avatar";
 import { useI18n } from "@/lib/i18n";
+import { fmtTimestamp } from "@/lib/fmt";
 import { ZoomIn } from "lucide-react";
 import type { ActivityPost } from "@workspace/api-client-react";
 
@@ -8,10 +9,9 @@ export function PostCard({ post, colorIndex, onPhotoClick }: {
   colorIndex: number;
   onPhotoClick: () => void;
 }) {
-  const { t, lang } = useI18n();
-  const locale = lang === "es" ? "es-MX" : "en-US";
+  const { t } = useI18n();
   const parts = post.staffName.split(" ");
-  const time = new Date(post.createdAt).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  const time = fmtTimestamp(post.createdAt);
   const count = post.studentIds.length;
 
   return (

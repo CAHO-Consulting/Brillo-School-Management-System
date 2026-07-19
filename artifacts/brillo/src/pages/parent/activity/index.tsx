@@ -9,7 +9,7 @@ import { PostCard } from "./components/PostCard";
 import { PhotoModal } from "./components/PhotoModal";
 
 export default function ParentActivity() {
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
   const [selectedChild, setSelectedChild] = useState<number | "all">("all");
   const [modalPost, setModalPost] = useState<ActivityPost | null>(null);
 
@@ -39,7 +39,7 @@ export default function ParentActivity() {
   const sortedPosts = [...(posts ?? [])].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
-  const groups = groupByDate(sortedPosts, lang, t);
+  const groups = groupByDate(sortedPosts, locale, t);
 
   const photoPosts = sortedPosts.filter(p => p.photoUrl);
   const currentPhotoIdx = modalPost ? photoPosts.findIndex(p => p.id === modalPost.id) : -1;

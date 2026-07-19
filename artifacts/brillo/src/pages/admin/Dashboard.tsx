@@ -59,7 +59,7 @@ function Sparkline({ data, color = "hsl(16 80% 46%)" }: { data: number[]; color?
 /* ── dashboard ──────────────────────────────────────────────────── */
 
 export default function AdminDashboard() {
-  const { t, lang } = useI18n();
+  const { t, locale } = useI18n();
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ["/api/dashboard"],
@@ -70,7 +70,6 @@ export default function AdminDashboard() {
     refetchInterval: 30000,
   });
 
-  const locale = lang === "es" ? "es-MX" : "en-US";
   const trendCounts: number[] = (stats?.checkinTrend ?? []).map((d) => d.count);
 
   return (

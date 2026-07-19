@@ -5,9 +5,11 @@ import es from "@/locales/es.json";
 export type Lang = "en" | "es";
 
 const DICTS: Record<Lang, Record<string, string>> = { en, es };
+const LOCALES: Record<Lang, string> = { en: "en-US", es: "es-MX" };
 
 interface I18nContextType {
   lang: Lang;
+  locale: string;
   setLang: (l: Lang) => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }
@@ -39,7 +41,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <I18nContext.Provider value={{ lang, setLang: changeLang, t }}>
+    <I18nContext.Provider value={{ lang, locale: LOCALES[lang], setLang: changeLang, t }}>
       {children}
     </I18nContext.Provider>
   );
