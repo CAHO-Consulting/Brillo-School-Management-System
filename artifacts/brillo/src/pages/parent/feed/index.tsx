@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { EmptyState } from "@/components/EmptyState";
 import { CheckInCard } from "@/components/parent/CheckInCard";
 import { PostCard } from "@/components/parent/PostCard";
+import { ChildSelector } from "@/components/parent/ChildSelector";
 import { useI18n } from "@/lib/i18n";
 import type { Announcement, InfantLog, ActivityPost } from "@workspace/api-client-react";
 import { PARENT_ID, type ChildSummary } from "./constants";
-import { ChildSelector } from "./components/ChildSelector";
 import { AnnouncementsSection } from "./components/AnnouncementsSection";
 import { InfantLogCard } from "./components/InfantLogCard";
 

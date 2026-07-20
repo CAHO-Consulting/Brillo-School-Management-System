@@ -1,7 +1,5 @@
-import type { ChildSummary } from "../constants";
-
 export function ChildSelector({ children, activeChildId, onSelect }: {
-  children: ChildSummary[];
+  children: { id: number; firstName: string; classroomName?: string | null }[];
   activeChildId: number | null;
   onSelect: (id: number) => void;
 }) {
@@ -30,9 +28,11 @@ export function ChildSelector({ children, activeChildId, onSelect }: {
                 {child.firstName[0]}
               </span>
               {child.firstName}
-              <span className={["text-xs font-normal", isActive ? "text-white/75" : "text-muted-foreground"].join(" ")}>
-                {child.classroomName}
-              </span>
+              {child.classroomName && (
+                <span className={["text-xs font-normal", isActive ? "text-white/75" : "text-muted-foreground"].join(" ")}>
+                  {child.classroomName}
+                </span>
+              )}
             </button>
           );
         })}

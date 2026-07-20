@@ -17,6 +17,7 @@ function navFor(role: string): NavItem[] {
         { key: "nav.activity",   path: "/activity",  icon: <Activity className="w-5 h-5" /> },
         { key: "nav.messages",   path: "/messages",  icon: <MessageCircle className="w-5 h-5" /> },
         { key: "nav.billing",    path: "/billing",   icon: <CreditCard className="w-5 h-5" /> },
+        { key: "nav.docs",       path: "/documents", icon: <FileText className="w-5 h-5" /> },
         { key: "nav.profile",    path: "/profile",   icon: <User className="w-5 h-5" /> },
       ];
     case "teacher":
