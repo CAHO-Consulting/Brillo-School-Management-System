@@ -103,6 +103,7 @@ function AppRoutes() {
           <Route path="/students" component={AdminStudents} />
           <Route path="/staff" component={AdminStaff} />
           <Route path="/billing" component={AdminBilling} />
+          <Route path="/documents" component={AdminDocuments} />
           <Route path="/settings" component={SuperAdminSettings} />
           <Route path="/messages" component={AdminMessages} />
           <Route component={NotFound} />

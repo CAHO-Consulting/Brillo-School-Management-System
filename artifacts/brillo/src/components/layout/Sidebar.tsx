@@ -50,6 +50,7 @@ function navFor(role: string): NavItem[] {
         { key: "nav.students",  path: "/students",   icon: <Users className="w-5 h-5" /> },
         { key: "nav.staff",     path: "/staff",      icon: <ClipboardList className="w-5 h-5" /> },
         { key: "nav.billing",   path: "/billing",    icon: <CreditCard className="w-5 h-5" /> },
+        { key: "nav.docs",      path: "/documents",  icon: <FileText className="w-5 h-5" /> },
         { key: "nav.settings",  path: "/settings",   icon: <Settings className="w-5 h-5" /> },
         { key: "nav.messages",  path: "/messages",   icon: <MessageCircle className="w-5 h-5" /> },
       ];
