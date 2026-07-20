@@ -1666,6 +1666,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActivityPost"
+        checkinTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+              count:
+                type: integer
+            required:
+              - day
+              - count
       required:
         - totalCheckedIn
         - staffClockedIn
@@ -1674,6 +1686,7 @@ components:
         - unpaidInvoicesTotalCents
         - classroomOccupancy
         - recentActivity
+        - checkinTrend
 
     AuditLogEntry:
       type: object

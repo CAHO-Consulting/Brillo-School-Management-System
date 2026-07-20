@@ -4,8 +4,6 @@ import { Users, Clock, FileWarning, DollarSign, BookOpen } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import type { DashboardStats, DashboardStatsClassroomOccupancyItem, ActivityPost } from "@workspace/api-client-react";
 
-type DashboardResponse = DashboardStats & { checkinTrend: { day: string; count: number }[] };
-
 /* ── tiny pure-SVG sparkline ─────────────────────────────────────── */
 
 function Sparkline({ data, color = "hsl(16 80% 46%)" }: { data: number[]; color?: string }) {
@@ -65,7 +63,7 @@ export default function AdminDashboard() {
     queryKey: ["/api/dashboard"],
     queryFn: async () => {
       const res = await fetch("/api/dashboard");
-      return res.json() as Promise<DashboardResponse>;
+      return res.json() as Promise<DashboardStats>;
     },
     refetchInterval: 30000,
   });

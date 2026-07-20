@@ -355,6 +355,11 @@ export type DashboardStatsClassroomOccupancyItem = {
   capacity: number;
 };
 
+export type DashboardStatsCheckinTrendItem = {
+  day: string;
+  count: number;
+};
+
 export interface DashboardStats {
   totalCheckedIn: number;
   staffClockedIn: number;
@@ -363,6 +368,7 @@ export interface DashboardStats {
   unpaidInvoicesTotalCents: number;
   classroomOccupancy: DashboardStatsClassroomOccupancyItem[];
   recentActivity: ActivityPost[];
+  checkinTrend: DashboardStatsCheckinTrendItem[];
 }
 
 export interface AuditLogEntry {
