@@ -203,6 +203,31 @@ paths:
                 items:
                   $ref: "#/components/schemas/Invoice"
 
+  /documents:
+    get:
+      operationId: getDocuments
+      tags: [documents]
+      summary: List documents, optionally filtered by student
+      description: >
+        Without studentId, lists every document across all students
+        (each with the owning student's name attached). With studentId,
+        behaves the same as /students/{id}/documents.
+      parameters:
+        - name: studentId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Document"
+
   /students/{id}/documents:
     get:
       operationId: getStudentDocuments
@@ -1513,6 +1538,9 @@ components:
           type: integer
         studentId:
           type: integer
+        studentName:
+          type: string
+          nullable: true
         uploadedById:
           type: integer
         uploadedByType:

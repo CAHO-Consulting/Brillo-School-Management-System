@@ -47,6 +47,7 @@ import type {
   DashboardStats,
   Document,
   FeePlan,
+  GetDocumentsParams,
   GetMessageThreadParams,
   GetMessagesParams,
   GetStaffClockRecordsParams,
@@ -1380,6 +1381,163 @@ export function useGetStudentInvoices<
   queryKey: DataTag<QueryKey, TData, TError>;
 } {
   const queryOptions = getGetStudentInvoicesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Without studentId, lists every document across all students (each with the owning student's name attached). With studentId, behaves the same as /students/{id}/documents.
+
+ * @summary List documents, optionally filtered by student
+ */
+export const getGetDocumentsUrl = (params?: GetDocumentsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/documents?${stringifiedParams}`
+    : `/api/documents`;
+};
+
+export const getDocuments = async (
+  params?: GetDocumentsParams,
+  options?: RequestInit,
+): Promise<Document[]> => {
+  return customFetch<Document[]>(getGetDocumentsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDocumentsQueryKey = (params?: GetDocumentsParams) => {
+  return [`/api/documents`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetDocumentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDocumentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getDocuments>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDocumentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocuments>>> = ({
+    signal,
+  }) => getDocuments(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDocuments>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetDocumentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDocuments>>
+>;
+export type GetDocumentsQueryError = ErrorType<unknown>;
+
+export function useGetDocuments<
+  TData = Awaited<ReturnType<typeof getDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetDocumentsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getDocuments>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof getDocuments>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetDocuments<
+  TData = Awaited<ReturnType<typeof getDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDocumentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getDocuments>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof getDocuments>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetDocuments<
+  TData = Awaited<ReturnType<typeof getDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDocumentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getDocuments>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary List documents, optionally filtered by student
+ */
+
+export function useGetDocuments<
+  TData = Awaited<ReturnType<typeof getDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetDocumentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getDocuments>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetDocumentsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,

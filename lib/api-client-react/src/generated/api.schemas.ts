@@ -273,6 +273,7 @@ export const DocumentStatus = {
 export interface Document {
   id: number;
   studentId: number;
+  studentName?: string | null;
   uploadedById: number;
   uploadedByType: DocumentUploadedByType;
   fileName: string;
@@ -662,6 +663,10 @@ export const ListStudentsStatus = {
   checked_in: "checked_in",
   checked_out: "checked_out",
 } as const;
+
+export type GetDocumentsParams = {
+  studentId?: number;
+};
 
 export type GetStaffClockRecordsParams = {
   weeks?: number;

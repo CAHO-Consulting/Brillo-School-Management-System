@@ -15,11 +15,34 @@ function getDocumentStatus(expirationDate: string | null): "valid" | "expiring_s
   return "valid";
 }
 
+// GET /api/documents              — admin view, lists every document across all students
 // GET /api/documents?studentId=N  — convenience alias used by the parent view
 router.get("/documents", async (req, res): Promise<void> => {
   const studentId = req.query.studentId ? Number(req.query.studentId) : undefined;
-  if (!studentId || isNaN(studentId)) {
-    res.status(400).json({ error: "studentId query param required" });
+  if (req.query.studentId !== undefined && isNaN(studentId!)) {
+    res.status(400).json({ error: "Invalid studentId" });
+    return;
+  }
+
+  if (studentId === undefined) {
+    const rows = await db.select({ doc: documentsTable, student: studentsTable })
+      .from(documentsTable)
+      .leftJoin(studentsTable, eq(documentsTable.studentId, studentsTable.id))
+      .orderBy(sql`${documentsTable.createdAt} DESC`);
+
+    res.json(rows.map(({ doc, student }) => ({
+      id: doc.id,
+      studentId: doc.studentId,
+      studentName: student ? `${student.firstName} ${student.lastName}` : null,
+      uploadedById: doc.uploadedById,
+      uploadedByType: doc.uploadedByType,
+      fileName: doc.fileName,
+      fileUrl: doc.fileUrl ?? null,
+      documentType: doc.documentType,
+      uploadDate: doc.uploadDate,
+      expirationDate: doc.expirationDate ?? null,
+      status: getDocumentStatus(doc.expirationDate),
+    })));
     return;
   }
 
