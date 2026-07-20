@@ -11,7 +11,7 @@ import { useIsDesktop } from "@/hooks/useMediaQuery";
 
 import ParentFeed from "@/pages/parent/feed";
 import ParentActivity from "@/pages/parent/activity";
-import ParentMessages from "@/pages/parent/Messages";
+import ParentMessages from "@/pages/parent/messages";
 import ParentBilling from "@/pages/parent/billing";
 import ParentProfile from "@/pages/parent/Profile";
 import ParentSettings from "@/pages/parent/Settings";
