@@ -53,3 +53,12 @@ export function initials(firstName: string, lastName: string): string {
 export function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
+
+export function docStatus(expirationDate: string | null): "valid" | "expiring_soon" | "expired" {
+  if (!expirationDate) return "valid";
+  const exp = new Date(expirationDate + "T00:00:00");
+  const daysUntil = Math.ceil((exp.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  if (daysUntil < 0) return "expired";
+  if (daysUntil <= 30) return "expiring_soon";
+  return "valid";
+}

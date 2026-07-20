@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { fmtDate } from "@/lib/fmt";
+import { fmtDate, docStatus } from "@/lib/fmt";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FileText } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import type { Document } from "@workspace/api-client-react";
-import { docStatus } from "../helpers";
 
 export function DocsTab({ studentId }: { studentId: number }) {
   const { t } = useI18n();
