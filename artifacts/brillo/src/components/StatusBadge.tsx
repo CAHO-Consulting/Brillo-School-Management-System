@@ -24,6 +24,9 @@ const STYLES: Record<string, BadgeStyle> = {
   pending:      { bg: "bg-amber-100",       text: "text-amber-700" },
   approved:     { bg: "bg-secondary/15",    text: "text-secondary" },
   denied:       { bg: "bg-destructive/10",  text: "text-destructive" },
+  active:       { bg: "bg-secondary/15",    text: "text-secondary" },
+  withdrawn:    { bg: "bg-muted",           text: "text-muted-foreground" },
+  archived:     { bg: "bg-muted",           text: "text-muted-foreground" },
 };
 
 export function StatusBadge({ status, className = "" }: Props) {

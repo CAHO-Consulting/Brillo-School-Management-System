@@ -3,15 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { ageLabel, fmtDate } from "@/lib/fmt";
 import { Avatar } from "@/components/Avatar";
 import { useI18n } from "@/lib/i18n";
-import type { Student, StudentProfile } from "@workspace/api-client-react";
+import type { Student, StudentProfile, Classroom } from "@workspace/api-client-react";
 import type { ProfileTab } from "../types";
 import { InfoTab } from "./InfoTab";
 import { BillingTab } from "./BillingTab";
 import { DocsTab } from "./DocsTab";
 import { ActivityTab } from "./ActivityTab";
 
-export function StudentDetail({ student, onBack }: {
+export function StudentDetail({ student, classrooms, onBack }: {
   student: Student;
+  classrooms: Classroom[];
   onBack: () => void;
 }) {
   const { t } = useI18n();
@@ -76,7 +77,7 @@ export function StudentDetail({ student, onBack }: {
 
       <div className="flex-1 overflow-y-auto">
         <div className="px-4 md:px-6 py-5 max-w-3xl space-y-5">
-          {tab === "info"     && <InfoTab profile={profile} student={student} isLoading={profileLoading} studentId={student.id} />}
+          {tab === "info"     && <InfoTab profile={profile} student={student} isLoading={profileLoading} studentId={student.id} classrooms={classrooms} />}
           {tab === "billing"  && <BillingTab studentId={student.id} billingPlan={profile?.billingPlan ?? null} />}
           {tab === "docs"     && <DocsTab studentId={student.id} />}
           {tab === "activity" && <ActivityTab studentId={student.id} />}

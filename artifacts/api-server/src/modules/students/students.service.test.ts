@@ -11,6 +11,7 @@ const {
   parentsTable,
   studentParentsTable,
   authorizedPickupsTable,
+  auditLogTable,
 } = vi.hoisted(() => {
   function chain(result: unknown) {
     const obj: any = {
@@ -33,6 +34,7 @@ const {
     db: {
       select: vi.fn(() => chain([])),
       insert: vi.fn(() => chain([])),
+      update: vi.fn(() => chain([])),
     },
     chain,
     studentsTable: {},
@@ -43,6 +45,7 @@ const {
     parentsTable: {},
     studentParentsTable: {},
     authorizedPickupsTable: {},
+    auditLogTable: {},
   };
 });
 
@@ -56,12 +59,15 @@ vi.mock("@workspace/db", () => ({
   parentsTable,
   studentParentsTable,
   authorizedPickupsTable,
+  auditLogTable,
 }));
 
 const {
   calcAgeMonths,
   listStudents,
   createStudent,
+  updateStudent,
+  withdrawStudent,
   getStudentDetail,
   assignBillingPlan,
 } = await import("./students.service");
@@ -73,6 +79,8 @@ const student = (overrides: Partial<Record<string, unknown>> = {}) => ({
   dateOfBirth: "2022-01-01",
   enrollmentDate: "2023-01-01",
   classroomId: 1,
+  status: "active",
+  withdrawalDate: null,
   ...overrides,
 });
 
@@ -85,8 +93,10 @@ const classroom = (overrides: Partial<Record<string, unknown>> = {}) => ({
 beforeEach(() => {
   db.select.mockReset();
   db.insert.mockReset();
+  db.update.mockReset();
   db.select.mockReturnValue(chain([]));
   db.insert.mockReturnValue(chain([]));
+  db.update.mockReturnValue(chain([]));
 });
 
 describe("calcAgeMonths", () => {
@@ -125,6 +135,35 @@ describe("listStudents", () => {
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe(5);
   });
+
+  it("includes status and withdrawalDate on each student", async () => {
+    db.select
+      .mockReturnValueOnce(chain([{ student: student({ status: "withdrawn", withdrawalDate: "2024-06-01" }), classroom: classroom() }]))
+      .mockReturnValueOnce(chain([]));
+
+    const result = await listStudents({ enrollmentStatus: "all" });
+
+    expect(result[0].status).toBe("withdrawn");
+    expect(result[0].withdrawalDate).toBe("2024-06-01");
+  });
+
+  it("defaults to filtering by active enrollment status when none is given", async () => {
+    const studentsQuery = chain([]);
+    db.select.mockReturnValueOnce(studentsQuery);
+
+    await listStudents({});
+
+    expect(studentsQuery.where).toHaveBeenCalledWith(expect.anything());
+  });
+
+  it("skips the enrollment status filter when 'all' is requested", async () => {
+    const studentsQuery = chain([]);
+    db.select.mockReturnValueOnce(studentsQuery);
+
+    await listStudents({ enrollmentStatus: "all" });
+
+    expect(studentsQuery.where).toHaveBeenCalledWith(undefined);
+  });
 });
 
 describe("createStudent", () => {
@@ -136,6 +175,52 @@ describe("createStudent", () => {
 
     expect(result.classroomName).toBe("Sunflower Room");
     expect(result.isCheckedIn).toBe(false);
+  });
+});
+
+describe("updateStudent", () => {
+  it("returns null when the student does not exist", async () => {
+    db.update.mockReturnValueOnce(chain([]));
+
+    const result = await updateStudent(999, { firstName: "Renamed" });
+
+    expect(result).toBeNull();
+  });
+
+  it("only sets the fields that were provided and resolves the classroom", async () => {
+    db.update.mockReturnValueOnce(chain([student({ firstName: "Renamed" })]));
+    db.select
+      .mockReturnValueOnce(chain([classroom()])) // classroom lookup
+      .mockReturnValueOnce(chain([])); // check-in status lookup
+
+    const result = await updateStudent(5, { firstName: "Renamed" });
+
+    expect(result?.firstName).toBe("Renamed");
+    expect(result?.classroomName).toBe("Sunflower Room");
+  });
+});
+
+describe("withdrawStudent", () => {
+  it("returns null when the student does not exist", async () => {
+    db.update.mockReturnValueOnce(chain([]));
+
+    const result = await withdrawStudent(999, { staffId: 1, withdrawalDate: "2024-06-01" });
+
+    expect(result).toBeNull();
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it("sets status to withdrawn, records the date, and audit-logs the action", async () => {
+    db.update.mockReturnValueOnce(chain([student({ status: "withdrawn", withdrawalDate: "2024-06-01" })]));
+    db.select
+      .mockReturnValueOnce(chain([classroom()])) // classroom lookup
+      .mockReturnValueOnce(chain([])); // check-in status lookup
+
+    const result = await withdrawStudent(5, { staffId: 1, withdrawalDate: "2024-06-01", reason: "Moved away" });
+
+    expect(result?.status).toBe("withdrawn");
+    expect(result?.withdrawalDate).toBe("2024-06-01");
+    expect(db.insert).toHaveBeenCalledTimes(1); // audit log entry
   });
 });
 

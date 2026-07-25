@@ -1,5 +1,7 @@
-import { db, studentsTable, classroomsTable, attendanceTable, billingPlansTable, studentBillingPlansTable, parentsTable, studentParentsTable, authorizedPickupsTable } from "@workspace/db";
+import { db, studentsTable, classroomsTable, attendanceTable, billingPlansTable, studentBillingPlansTable, parentsTable, studentParentsTable, authorizedPickupsTable, auditLogTable } from "@workspace/db";
 import { eq, and, sql } from "drizzle-orm";
+
+export type StudentEnrollmentStatus = "active" | "withdrawn" | "archived";
 
 export interface StudentListItemDTO {
   id: number;
@@ -12,6 +14,8 @@ export interface StudentListItemDTO {
   isCheckedIn: boolean;
   checkInTime: string | null;
   ageMonths: number;
+  status: StudentEnrollmentStatus;
+  withdrawalDate: string | null;
 }
 
 export interface StudentParentDTO {
@@ -72,11 +76,24 @@ export async function getStudentCheckInStatus(studentId: number): Promise<{ isCh
   };
 }
 
-export async function listStudents(filters: { classroomId?: number; status?: string }): Promise<StudentListItemDTO[]> {
+export async function listStudents(filters: {
+  classroomId?: number;
+  status?: string;
+  enrollmentStatus?: StudentEnrollmentStatus | "all";
+}): Promise<StudentListItemDTO[]> {
+  const conditions = [];
+  if (filters.classroomId) conditions.push(eq(studentsTable.classroomId, filters.classroomId));
+  if (filters.enrollmentStatus && filters.enrollmentStatus !== "all") {
+    conditions.push(eq(studentsTable.status, filters.enrollmentStatus));
+  } else if (!filters.enrollmentStatus) {
+    // Default: only currently-enrolled students, unless "all" is explicitly requested.
+    conditions.push(eq(studentsTable.status, "active"));
+  }
+
   const students = await db.select({ student: studentsTable, classroom: classroomsTable })
     .from(studentsTable)
     .leftJoin(classroomsTable, eq(studentsTable.classroomId, classroomsTable.id))
-    .where(filters.classroomId ? eq(studentsTable.classroomId, filters.classroomId) : undefined);
+    .where(conditions.length > 0 ? and(...conditions) : undefined);
 
   const today = new Date().toISOString().slice(0, 10);
   const result = await Promise.all(students.map(async ({ student, classroom }) => {
@@ -95,6 +112,8 @@ export async function listStudents(filters: { classroomId?: number; status?: str
       isCheckedIn,
       checkInTime: att?.checkInTime?.toISOString() ?? null,
       ageMonths: calcAgeMonths(student.dateOfBirth),
+      status: student.status as StudentEnrollmentStatus,
+      withdrawalDate: student.withdrawalDate ?? null,
     };
   }));
 
@@ -133,6 +152,84 @@ export async function createStudent(input: {
     isCheckedIn: false,
     checkInTime: null,
     ageMonths: calcAgeMonths(student.dateOfBirth),
+    status: student.status as StudentEnrollmentStatus,
+    withdrawalDate: student.withdrawalDate ?? null,
+  };
+}
+
+export async function updateStudent(id: number, input: {
+  firstName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  classroomId?: number;
+  enrollmentDate?: string;
+}): Promise<StudentListItemDTO | null> {
+  const updateData = Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  );
+
+  const [student] = await db.update(studentsTable)
+    .set(updateData)
+    .where(eq(studentsTable.id, id))
+    .returning();
+  if (!student) return null;
+
+  const [classroom] = await db.select().from(classroomsTable).where(eq(classroomsTable.id, student.classroomId));
+  const { isCheckedIn, checkInTime } = await getStudentCheckInStatus(id);
+
+  return {
+    id: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    dateOfBirth: student.dateOfBirth,
+    enrollmentDate: student.enrollmentDate,
+    classroomId: student.classroomId,
+    classroomName: classroom?.name ?? "",
+    isCheckedIn,
+    checkInTime,
+    ageMonths: calcAgeMonths(student.dateOfBirth),
+    status: student.status as StudentEnrollmentStatus,
+    withdrawalDate: student.withdrawalDate ?? null,
+  };
+}
+
+// Marks a student withdrawn and audit-logs who did it and why.
+export async function withdrawStudent(id: number, input: {
+  staffId: number;
+  withdrawalDate: string;
+  reason?: string;
+}): Promise<StudentListItemDTO | null> {
+  const [student] = await db.update(studentsTable)
+    .set({ status: "withdrawn", withdrawalDate: input.withdrawalDate })
+    .where(eq(studentsTable.id, id))
+    .returning();
+  if (!student) return null;
+
+  await db.insert(auditLogTable).values({
+    staffId: input.staffId,
+    action: "withdraw_student",
+    entityType: "students",
+    entityId: id,
+    oldValue: null,
+    newValue: JSON.stringify({ status: "withdrawn", withdrawalDate: input.withdrawalDate, reason: input.reason ?? null }),
+  });
+
+  const [classroom] = await db.select().from(classroomsTable).where(eq(classroomsTable.id, student.classroomId));
+  const { isCheckedIn, checkInTime } = await getStudentCheckInStatus(id);
+
+  return {
+    id: student.id,
+    firstName: student.firstName,
+    lastName: student.lastName,
+    dateOfBirth: student.dateOfBirth,
+    enrollmentDate: student.enrollmentDate,
+    classroomId: student.classroomId,
+    classroomName: classroom?.name ?? "",
+    isCheckedIn,
+    checkInTime,
+    ageMonths: calcAgeMonths(student.dateOfBirth),
+    status: student.status as StudentEnrollmentStatus,
+    withdrawalDate: student.withdrawalDate ?? null,
   };
 }
 
@@ -169,6 +266,8 @@ export async function getStudentDetail(id: number): Promise<StudentDetailDTO | n
     isCheckedIn,
     checkInTime,
     ageMonths: calcAgeMonths(student.dateOfBirth),
+    status: student.status as StudentEnrollmentStatus,
+    withdrawalDate: student.withdrawalDate ?? null,
     parents: parentLinks.map(({ parent, relationship }) => ({
       id: parent.id,
       firstName: parent.firstName,

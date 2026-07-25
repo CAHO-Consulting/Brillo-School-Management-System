@@ -12,6 +12,8 @@ export const studentsTable = pgTable("students", {
   dateOfBirth: date("date_of_birth").notNull(),
   enrollmentDate: date("enrollment_date").notNull(),
   subsidyFlag: boolean("subsidy_flag").notNull().default(false),
+  status: text("status").notNull().default("active"), // active | withdrawn | archived
+  withdrawalDate: date("withdrawal_date"),
 });
 
 export const insertStudentSchema = createInsertSchema(studentsTable).omit({ id: true });

@@ -94,6 +94,12 @@ paths:
           schema:
             type: string
             enum: [checked_in, checked_out]
+        - name: enrollmentStatus
+          in: query
+          description: Defaults to active-only; pass "all" to include withdrawn/archived students.
+          schema:
+            type: string
+            enum: [active, withdrawn, archived, all]
       responses:
         "200":
           description: List of students
@@ -139,6 +145,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StudentProfile"
+    patch:
+      operationId: updateStudent
+      tags: [students]
+      summary: Update a student's name, date of birth, classroom, or enrollment date
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStudentBody"
+      responses:
+        "200":
+          description: Updated student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+
+  /students/{id}/withdraw:
+    post:
+      operationId: withdrawStudent
+      tags: [students]
+      summary: Mark a student as withdrawn
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawStudentBody"
+      responses:
+        "200":
+          description: Withdrawn student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
 
   /students/{id}/activity:
     get:
@@ -1119,6 +1173,12 @@ components:
           nullable: true
         ageMonths:
           type: integer
+        status:
+          type: string
+          enum: [active, withdrawn, archived]
+        withdrawalDate:
+          type: string
+          nullable: true
       required:
         - id
         - firstName
@@ -1129,6 +1189,7 @@ components:
         - classroomName
         - isCheckedIn
         - ageMonths
+        - status
 
     StudentProfile:
       type: object
@@ -1162,6 +1223,12 @@ components:
         billingPlan:
           $ref: "#/components/schemas/BillingPlan"
           nullable: true
+        status:
+          type: string
+          enum: [active, withdrawn, archived]
+        withdrawalDate:
+          type: string
+          nullable: true
       required:
         - id
         - firstName
@@ -1174,6 +1241,7 @@ components:
         - ageMonths
         - parents
         - authorizedPickups
+        - status
 
     Parent:
       type: object
@@ -1793,6 +1861,33 @@ components:
         - dateOfBirth
         - classroomId
         - enrollmentDate
+
+    UpdateStudentBody:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        dateOfBirth:
+          type: string
+        classroomId:
+          type: integer
+        enrollmentDate:
+          type: string
+
+    WithdrawStudentBody:
+      type: object
+      properties:
+        staffId:
+          type: integer
+        withdrawalDate:
+          type: string
+        reason:
+          type: string
+      required:
+        - staffId
+        - withdrawalDate
 
     AddParentBody:
       type: object

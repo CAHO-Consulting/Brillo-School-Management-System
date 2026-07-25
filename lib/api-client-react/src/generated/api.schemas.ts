@@ -23,6 +23,14 @@ export interface Classroom {
   isInfantRoom: boolean;
 }
 
+export type StudentStatus = (typeof StudentStatus)[keyof typeof StudentStatus];
+
+export const StudentStatus = {
+  active: "active",
+  withdrawn: "withdrawn",
+  archived: "archived",
+} as const;
+
 export interface Student {
   id: number;
   firstName: string;
@@ -34,7 +42,18 @@ export interface Student {
   isCheckedIn: boolean;
   checkInTime?: string | null;
   ageMonths: number;
+  status: StudentStatus;
+  withdrawalDate?: string | null;
 }
+
+export type StudentProfileStatus =
+  (typeof StudentProfileStatus)[keyof typeof StudentProfileStatus];
+
+export const StudentProfileStatus = {
+  active: "active",
+  withdrawn: "withdrawn",
+  archived: "archived",
+} as const;
 
 export interface Parent {
   id: number;
@@ -86,6 +105,8 @@ export interface StudentProfile {
   parents: Parent[];
   authorizedPickups: AuthorizedPickup[];
   billingPlan?: BillingPlan | null;
+  status: StudentProfileStatus;
+  withdrawalDate?: string | null;
 }
 
 export type StaffMemberRole =
@@ -402,6 +423,20 @@ export interface CreateStudentBody {
   enrollmentDate: string;
 }
 
+export interface UpdateStudentBody {
+  firstName?: string;
+  lastName?: string;
+  dateOfBirth?: string;
+  classroomId?: number;
+  enrollmentDate?: string;
+}
+
+export interface WithdrawStudentBody {
+  staffId: number;
+  withdrawalDate: string;
+  reason?: string;
+}
+
 export interface AddParentBody {
   firstName: string;
   lastName: string;
@@ -654,6 +689,10 @@ export interface StudentWithParents {
 export type ListStudentsParams = {
   classroom_id?: number;
   status?: ListStudentsStatus;
+  /**
+   * Defaults to active-only; pass "all" to include withdrawn/archived students.
+   */
+  enrollmentStatus?: ListStudentsEnrollmentStatus;
 };
 
 export type ListStudentsStatus =
@@ -662,6 +701,16 @@ export type ListStudentsStatus =
 export const ListStudentsStatus = {
   checked_in: "checked_in",
   checked_out: "checked_out",
+} as const;
+
+export type ListStudentsEnrollmentStatus =
+  (typeof ListStudentsEnrollmentStatus)[keyof typeof ListStudentsEnrollmentStatus];
+
+export const ListStudentsEnrollmentStatus = {
+  active: "active",
+  withdrawn: "withdrawn",
+  archived: "archived",
+  all: "all",
 } as const;
 
 export type GetDocumentsParams = {

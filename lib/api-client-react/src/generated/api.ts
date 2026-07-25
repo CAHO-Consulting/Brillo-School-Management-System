@@ -76,7 +76,9 @@ import type {
   UpdateClockRecordBody,
   UpdateInvoiceBody,
   UpdateSchoolSettingsBody,
+  UpdateStudentBody,
   UploadDocumentBody,
+  WithdrawStudentBody,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -884,6 +886,186 @@ export function useGetStudent<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Update a student's name, date of birth, classroom, or enrollment date
+ */
+export const getUpdateStudentUrl = (id: number) => {
+  return `/api/students/${id}`;
+};
+
+export const updateStudent = async (
+  id: number,
+  updateStudentBody: UpdateStudentBody,
+  options?: RequestInit,
+): Promise<Student> => {
+  return customFetch<Student>(getUpdateStudentUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateStudentBody),
+  });
+};
+
+export const getUpdateStudentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateStudent>>,
+    TError,
+    { id: number; data: BodyType<UpdateStudentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateStudent>>,
+  TError,
+  { id: number; data: BodyType<UpdateStudentBody> },
+  TContext
+> => {
+  const mutationKey = ["updateStudent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateStudent>>,
+    { id: number; data: BodyType<UpdateStudentBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateStudent(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateStudentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateStudent>>
+>;
+export type UpdateStudentMutationBody = BodyType<UpdateStudentBody>;
+export type UpdateStudentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a student's name, date of birth, classroom, or enrollment date
+ */
+export const useUpdateStudent = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateStudent>>,
+      TError,
+      { id: number; data: BodyType<UpdateStudentBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateStudent>>,
+  TError,
+  { id: number; data: BodyType<UpdateStudentBody> },
+  TContext
+> => {
+  return useMutation(getUpdateStudentMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Mark a student as withdrawn
+ */
+export const getWithdrawStudentUrl = (id: number) => {
+  return `/api/students/${id}/withdraw`;
+};
+
+export const withdrawStudent = async (
+  id: number,
+  withdrawStudentBody: WithdrawStudentBody,
+  options?: RequestInit,
+): Promise<Student> => {
+  return customFetch<Student>(getWithdrawStudentUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(withdrawStudentBody),
+  });
+};
+
+export const getWithdrawStudentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof withdrawStudent>>,
+    TError,
+    { id: number; data: BodyType<WithdrawStudentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof withdrawStudent>>,
+  TError,
+  { id: number; data: BodyType<WithdrawStudentBody> },
+  TContext
+> => {
+  const mutationKey = ["withdrawStudent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof withdrawStudent>>,
+    { id: number; data: BodyType<WithdrawStudentBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return withdrawStudent(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type WithdrawStudentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof withdrawStudent>>
+>;
+export type WithdrawStudentMutationBody = BodyType<WithdrawStudentBody>;
+export type WithdrawStudentMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a student as withdrawn
+ */
+export const useWithdrawStudent = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof withdrawStudent>>,
+      TError,
+      { id: number; data: BodyType<WithdrawStudentBody> },
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof withdrawStudent>>,
+  TError,
+  { id: number; data: BodyType<WithdrawStudentBody> },
+  TContext
+> => {
+  return useMutation(getWithdrawStudentMutationOptions(options), queryClient);
+};
 
 /**
  * @summary Get activity feed for a student
