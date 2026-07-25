@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { CreateBillingPlanBody, CreateFeePlanBody } from "../../lib/schemas";
+import { CreateBillingPlanBody, CreateFeePlanBody } from "./billing.schemas";
 import {
   listBillingPlans,
   createBillingPlan,

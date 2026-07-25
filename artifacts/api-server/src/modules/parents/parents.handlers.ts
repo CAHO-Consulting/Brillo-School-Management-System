@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { AddStudentParentBody } from "../../lib/schemas";
+import { AddStudentParentBody } from "./parents.schemas";
 import { listParents, addStudentParent, removeStudentParent, updateParentNotifications } from "./parents.service";
 
 export async function getParents(_req: Request, res: Response): Promise<void> {

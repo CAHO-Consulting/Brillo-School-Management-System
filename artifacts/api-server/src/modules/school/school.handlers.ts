@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { UpdateSchoolSettingsBody } from "../../lib/schemas";
+import { UpdateSchoolSettingsBody } from "./school.schemas";
 import { getSchoolSettings, updateSchoolSettings } from "./school.service";
 
 export async function getSchoolSettingsHandler(_req: Request, res: Response): Promise<void> {

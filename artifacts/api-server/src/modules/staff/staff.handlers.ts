@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { CreateStaffBody } from "../../lib/schemas";
+import { CreateStaffBody } from "./staff.schemas";
 import { listStaff, createStaff, getStaffById, updateStaffRole, VALID_STAFF_ROLES } from "./staff.service";
 
 export async function getStaff(_req: Request, res: Response): Promise<void> {

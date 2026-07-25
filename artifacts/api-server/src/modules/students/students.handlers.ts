@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { CreateStudentBody } from "../../lib/schemas";
+import { CreateStudentBody } from "./students.schemas";
 import { listStudents, createStudent, getStudentDetail, assignBillingPlan } from "./students.service";
 
 export async function getStudents(req: Request, res: Response): Promise<void> {

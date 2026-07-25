@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { UploadStudentDocumentBody } from "../../lib/schemas";
+import { UploadStudentDocumentBody } from "./documents.schemas";
 import { listAllDocuments, listDocumentsForStudent, uploadStudentDocument } from "./documents.service";
 
 // GET /api/documents              — admin view, lists every document across all students

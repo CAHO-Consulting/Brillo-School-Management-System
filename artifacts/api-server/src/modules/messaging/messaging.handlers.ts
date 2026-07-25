@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { SendMessageBody, SendAnnouncementBody } from "../../lib/schemas";
+import { SendMessageBody, SendAnnouncementBody } from "./messaging.schemas";
 import {
   listThreadsForUser,
   sendMessage,

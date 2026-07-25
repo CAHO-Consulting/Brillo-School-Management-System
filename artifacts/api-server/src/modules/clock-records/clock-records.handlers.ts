@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { UpdateClockRecordBody } from "../../lib/schemas";
+import { UpdateClockRecordBody } from "./clock-records.schemas";
 import {
   listClockRecordsForStaff,
   clockIn,
