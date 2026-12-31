@@ -37,7 +37,7 @@ After seeding, use the role switcher in the app:
 ```bash
 pnpm run typecheck                          # TypeScript check across all packages
 pnpm --filter @workspace/db run push        # Push Drizzle schema to DB
-pnpm --filter @workspace/api-spec run codegen  # Regenerate React Query hooks from OpenAPI spec
+pnpm --filter @workspace/api-client-react run codegen  # Regenerate React Query hooks from OpenAPI spec
 ```
 
 ## Project Structure
@@ -48,8 +48,6 @@ artifacts/
   brillo/       # React 19 + Vite frontend
 lib/
   db/           # Drizzle ORM schema + DB client
-  api-zod/      # Zod validation schemas
-  api-spec/     # OpenAPI YAML spec + orval config
   api-client-react/  # Generated React Query hooks (do not hand-edit)
 scripts/        # Seed and utility scripts
 ```
