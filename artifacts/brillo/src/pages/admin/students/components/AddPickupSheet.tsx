@@ -43,7 +43,7 @@ export function AddPickupSheet({ studentId, onClose }: { studentId: number; onCl
     const errs: Record<string, string> = {};
     if (!name.trim())         errs.name         = t("profile.pickup_err_name");
     if (!relationship.trim()) errs.relationship = t("profile.pickup_err_relationship");
-    if (!idFileName.trim())   errs.idFileName   = t("profile.pickup_err_id");
+    if (!idFileName.trim())   errs.idFileName   = t("students.add_pickup_err_id");
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -66,14 +66,14 @@ export function AddPickupSheet({ studentId, onClose }: { studentId: number; onCl
           </button>
         </div>
         <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4 pb-8">
-          <Field label={t("profile.pickup_name_label")} error={errors.name}>
-            <input value={name} placeholder={t("profile.pickup_name_placeholder")} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} />
+          <Field label={t("profile.pickup_name_label")} error={errors.name} required>
+            <input aria-required="true" value={name} placeholder={t("profile.pickup_name_placeholder")} onChange={(e) => setName(e.target.value)} className={INPUT_CLS} />
           </Field>
-          <Field label={t("profile.pickup_relationship_label")} error={errors.relationship}>
-            <input value={relationship} placeholder={t("profile.pickup_relationship_placeholder")} onChange={(e) => setRelationship(e.target.value)} className={INPUT_CLS} />
+          <Field label={t("profile.pickup_relationship_label")} error={errors.relationship} required>
+            <input aria-required="true" value={relationship} placeholder={t("profile.pickup_relationship_placeholder")} onChange={(e) => setRelationship(e.target.value)} className={INPUT_CLS} />
           </Field>
-          <Field label={t("students.add_pickup_id_label")} error={errors.idFileName}>
-            <input value={idFileName} placeholder={t("students.add_pickup_id_placeholder")} onChange={(e) => setIdFileName(e.target.value)} className={INPUT_CLS} />
+          <Field label={t("students.add_pickup_id_label")} error={errors.idFileName} required>
+            <input aria-required="true" value={idFileName} placeholder={t("students.add_pickup_id_placeholder")} onChange={(e) => setIdFileName(e.target.value)} className={INPUT_CLS} />
           </Field>
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-colors">
