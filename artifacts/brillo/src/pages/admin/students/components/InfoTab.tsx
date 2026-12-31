@@ -7,6 +7,7 @@ import { Pencil, UserMinus } from "lucide-react";
 import { ParentsSection } from "./ParentsSection";
 import { AuthorizedPickupsSection } from "./AuthorizedPickupsSection";
 import { AddParentSheet } from "./AddParentSheet";
+import { AddPickupSheet } from "./AddPickupSheet";
 import { EditStudentSheet } from "./EditStudentSheet";
 import { WithdrawStudentDialog } from "./WithdrawStudentDialog";
 
@@ -19,6 +20,7 @@ export function InfoTab({ profile, student, studentId, classrooms, isLoading }: 
 }) {
   const { t } = useI18n();
   const [showAddParent, setShowAddParent] = useState(false);
+  const [showAddPickup, setShowAddPickup] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
 
@@ -70,9 +72,13 @@ export function InfoTab({ profile, student, studentId, classrooms, isLoading }: 
       <AuthorizedPickupsSection
         studentId={student.id}
         pickups={profile?.authorizedPickups ?? []}
+        onAdd={() => setShowAddPickup(true)}
       />
       {showAddParent && (
         <AddParentSheet studentId={studentId} onClose={() => setShowAddParent(false)} />
+      )}
+      {showAddPickup && (
+        <AddPickupSheet studentId={studentId} onClose={() => setShowAddPickup(false)} />
       )}
       {showEdit && (
         <EditStudentSheet student={student} classrooms={classrooms} onClose={() => setShowEdit(false)} />
