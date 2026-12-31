@@ -439,6 +439,7 @@
   "students.add_pickup": "Add Person",
   "students.add_pickup_id_label": "ID Reference",
   "students.add_pickup_id_placeholder": "e.g. passport_scan.pdf",
+  "students.add_pickup_err_id": "ID reference is required",
   "students.pickup_remove_confirm": "Remove this person?",
   "students.add_student": "Add Student",
   "students.new_student": "New Student",

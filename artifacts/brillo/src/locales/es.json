@@ -439,6 +439,7 @@
   "students.add_pickup": "Agregar Persona",
   "students.add_pickup_id_label": "Referencia de ID",
   "students.add_pickup_id_placeholder": "ej. pasaporte_scan.pdf",
+  "students.add_pickup_err_id": "La referencia de ID es obligatoria",
   "students.pickup_remove_confirm": "¿Eliminar esta persona?",
   "students.add_student": "Agregar Estudiante",
   "students.new_student": "Nuevo Estudiante",
