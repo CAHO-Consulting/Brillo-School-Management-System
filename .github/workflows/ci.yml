@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Keep in step with the Dockerfile.
+  NODE_VERSION: 24
+  PNPM_VERSION: 10.33.4
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: EN/ES translations match
+        if: ${{ !cancelled() }}
+        run: pnpm run check:locales
+      - name: Frontend tests
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/brillo run test
+      - name: API tests
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server run test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build web
+        env:
+          PORT: 5173
+          BASE_PATH: /
+          NODE_ENV: production
+        run: pnpm --filter @workspace/brillo run build
+      - name: Build API
+        run: pnpm --filter @workspace/api-server run build
+      - name: Generated API client is up to date
+        run: |
+          pnpm --filter @workspace/api-client-react run codegen
+          if [ -n "$(git status --porcelain -- lib/api-client-react)" ]; then
+            git diff -- lib/api-client-react
+            echo "::error::Generated client does not match openapi.yaml. Run: pnpm --filter @workspace/api-client-react run codegen"
+            exit 1
+          fi
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: brillo_ci
+          POSTGRES_USER: brillo
+          POSTGRES_PASSWORD: brillo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U brillo -d brillo_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway database that exists only for this job.
+      DATABASE_URL: postgresql://brillo:brillo@localhost:5432/brillo_ci
+      PORT: 8080
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      # NODE_ENV=production would otherwise skip dev dependencies.
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Push schema to the empty database
+        run: pnpm --filter @workspace/db run push
+      - name: Build API
+        run: pnpm --filter @workspace/api-server run build
+      - name: Smoke test the API
+        env:
+          SMOKE_API_URL: http://localhost:8080/api
+        run: |
+          pnpm --filter @workspace/api-server run start > api.log 2>&1 &
+          node scripts/smoke-api.mjs
+      - name: API log
+        if: failure()
+        run: cat api.log || true
